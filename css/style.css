@@ -307,6 +307,8 @@ html, body {
 
 /* ---------- Challenge Card ---------- */
 .challenge-card {
+  background: var(--primary);
+  color: #111114;
   border-radius: var(--radius-md);
   padding: 16px;
   transition: var(--transition);

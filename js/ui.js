@@ -17,6 +17,9 @@ const screens = {
 
 const btnBack = document.getElementById('btnBack');
 const nextLevelBar = document.getElementById('nextLevelBar');
+const currentCategoryPillWrap = document.getElementById('currentCategoryPillWrap');
+const challengesScreenTitle = document.getElementById('challengesScreenTitle');
+const challengeCategoryFilterWrap = document.getElementById('challengeCategoryFilterWrap');
 const overlay = document.getElementById('overlay');
 const modal = document.getElementById('modal');
 const playersList = document.getElementById('playersList');
@@ -90,8 +93,13 @@ export function showScreen(name) {
     btnBack.classList.add('visible');
   }
 
-  // Mostra "Próximo nível" apenas na tela de jogo
-  nextLevelBar.style.display = name === 'play' ? 'flex' : 'none';
+  const isPublicPlay = name === 'play' && state.gameMode === 'public';
+
+  // Mostra "Próximo nível" e pílula de categoria apenas no modo "a sós"
+  nextLevelBar.style.display = (name === 'play' && !isPublicPlay) ? 'flex' : 'none';
+  if (currentCategoryPillWrap) {
+    currentCategoryPillWrap.style.display = isPublicPlay ? 'none' : 'block';
+  }
 
   historyStack.push(name);
 }
@@ -161,9 +169,17 @@ export function renderResult(r) {
   resultChallenge.textContent = text;
   resultChallenge.className = 'result-text titan-font';
 
-  // Aplica cores da categoria
-  const cat = state.categories[state.currentCategoryIndex] || r.challenge.category || '';
-  applyCategoryColorsToPlayScreen(cat);
+  const playScreen = document.getElementById('screenPlay');
+  if (state.gameMode === 'public') {
+    playScreen.style.setProperty('--result-cat-color', '#C9B8E8');
+    playScreen.style.setProperty('--result-cat-text', '#111114');
+    playScreen.style.setProperty('--result-cat-dim', 'rgba(201, 184, 232, 0.12)');
+    playScreen.style.setProperty('--result-cat-glow', 'rgba(201, 184, 232, 0.15)');
+  } else {
+    // Aplica cores da categoria
+    const cat = state.categories[state.currentCategoryIndex] || r.challenge.category || '';
+    applyCategoryColorsToPlayScreen(cat);
+  }
 }
 
 export function renderPlayers() {
@@ -278,18 +294,28 @@ export function updateChallengeFilterOptions() {
 
 /* ---------- Renderizar Desafios (CARDS) ---------- */
 export function renderChallenges() {
+  const isPublic = state.challengesScope === 'public';
+  if (challengesScreenTitle) {
+    challengesScreenTitle.textContent = isPublic ? 'Desafios — Em público' : 'Desafios — A sós';
+  }
+  if (challengeCategoryFilterWrap) {
+    challengeCategoryFilterWrap.style.display = isPublic ? 'none' : 'flex';
+  }
+
   const filterSelect = document.getElementById('challengeCategoryFilter');
-  const activeCategoryFilter = filterSelect ? filterSelect.value : 'all';
+  const activeCategoryFilter = (!isPublic && filterSelect) ? filterSelect.value : 'all';
+  const list = isPublic ? state.publicChallenges : state.challenges;
 
   challengesList.innerHTML = '';
-  state.challenges.forEach(ch => {
-    if (activeCategoryFilter !== 'all' && ch.category !== activeCategoryFilter) {
+  list.forEach(ch => {
+    if (!isPublic && activeCategoryFilter !== 'all' && ch.category !== activeCategoryFilter) {
       return;
     }
-    const catKey = normalizeCategoryKey(ch.category);
     const card = document.createElement('div');
     card.className = 'challenge-card';
-    card.setAttribute('data-cat', catKey);
+    if (!isPublic) {
+      card.setAttribute('data-cat', normalizeCategoryKey(ch.category));
+    }
 
     const textEl = document.createElement('div');
     textEl.className = 'challenge-card-text climate-font'; // New font requested by user
@@ -298,10 +324,12 @@ export function renderChallenges() {
     const meta = document.createElement('div');
     meta.className = 'challenge-card-meta';
 
-    const catBadge = document.createElement('span');
-    catBadge.className = `challenge-category-badge ${categoryClass(ch.category)}`;
-    catBadge.textContent = ch.category || 'Sem categoria';
-    meta.appendChild(catBadge);
+    if (!isPublic) {
+      const catBadge = document.createElement('span');
+      catBadge.className = `challenge-category-badge ${categoryClass(ch.category)}`;
+      catBadge.textContent = ch.category || 'Sem categoria';
+      meta.appendChild(catBadge);
+    }
 
     if (ch.actorGender && ch.actorGender !== 'any') {
       const badge = document.createElement('span');
@@ -317,7 +345,7 @@ export function renderChallenges() {
       meta.appendChild(badge);
     }
 
-    if (ch.toys && ch.toys.length > 0) {
+    if (!isPublic && ch.toys && ch.toys.length > 0) {
       ch.toys.forEach(toyId => {
         const toyDef = TOY_OPTIONS.find(t => t.id === toyId);
         if (toyDef) {
@@ -351,9 +379,10 @@ export function renderChallenges() {
 /* ---------- Modal de Desafio ---------- */
 export function openChallengeModal(ch) {
   const isEdit = !!ch;
+  const isPublic = state.challengesScope === 'public';
   const html = `
     <button id="ch_close_x" class="modal-close-x" aria-label="Fechar">✕</button>
-    <h3>${isEdit ? 'Editar' : 'Novo'} desafio</h3>
+    <h3>${isEdit ? 'Editar' : 'Novo'} desafio${isPublic ? ' (Em público)' : ''}</h3>
     <div class="form-row">
       <label>Texto do desafio</label>
       <textarea id="ch_text" rows="4" placeholder="Descreva o desafio...">${isEdit ? escapeHtml(ch.text) : ''}</textarea>
@@ -373,13 +402,14 @@ export function openChallengeModal(ch) {
           <label style="display:flex;align-items:center;gap:4px;cursor:pointer"><input type="radio" name="target_sel" value="any" checked /> Ambos</label>
         </div>
       </div>
-      <label>Categoria</label>
-      <div id="ch_category_container"></div>
-      
-      <div style="margin-top:12px">
-        <label>Brinquedos Necessários</label>
-        <div id="ch_toys_container" style="display:flex;gap:12px;margin-top:6px;flex-wrap:wrap;"></div>
-      </div>
+      ${isPublic ? '' : `
+        <label>Categoria</label>
+        <div id="ch_category_container"></div>
+        <div style="margin-top:12px">
+          <label>Brinquedos Necessários</label>
+          <div id="ch_toys_container" style="display:flex;gap:12px;margin-top:6px;flex-wrap:wrap;"></div>
+        </div>
+      `}
 
       <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px">
         <button id="ch_insert_player" class="insert-btn">{player}</button>
@@ -393,66 +423,87 @@ export function openChallengeModal(ch) {
   openModalInner(html);
   document.getElementById('ch_close_x').addEventListener('click', closeModal);
 
-  const container = document.getElementById('ch_category_container');
-  const sel = document.createElement('select');
-  sel.id = 'ch_category_select';
-  sel.className = 'select-white';
-  (state.categories || []).forEach(cat => {
-    const opt = document.createElement('option');
-    opt.value = cat; opt.textContent = cat;
-    sel.appendChild(opt);
-  });
-  container.appendChild(sel);
+  let sel = null;
+  let toysContainer = null;
+
+  if (!isPublic) {
+    const container = document.getElementById('ch_category_container');
+    sel = document.createElement('select');
+    sel.id = 'ch_category_select';
+    sel.className = 'select-white';
+    (state.categories || []).forEach(cat => {
+      const opt = document.createElement('option');
+      opt.value = cat; opt.textContent = cat;
+      sel.appendChild(opt);
+    });
+    container.appendChild(sel);
+    sel.value = isEdit ? (ch.category || (state.categories[0] || '')) : (state.categories[0] || '');
+
+    toysContainer = document.getElementById('ch_toys_container');
+    const activeToys = isEdit && ch.toys ? ch.toys : [];
+    TOY_OPTIONS.forEach(toy => {
+      const lbl = document.createElement('label');
+      lbl.style = 'display:flex;align-items:center;gap:4px;cursor:pointer;font-size:13px;';
+      const chk = document.createElement('input');
+      chk.type = 'checkbox';
+      chk.value = toy.id;
+      if (activeToys.includes(toy.id)) chk.checked = true;
+      lbl.appendChild(chk);
+      lbl.appendChild(document.createTextNode(' ' + toy.name));
+      toysContainer.appendChild(lbl);
+    });
+  }
 
   if (isEdit) {
     document.querySelectorAll('input[name="actor_sel"]').forEach(r => r.checked = (r.value === (ch.actorGender || 'any')));
     document.querySelectorAll('input[name="target_sel"]').forEach(r => r.checked = (r.value === (ch.targetGender || 'any')));
-    sel.value = ch.category || (state.categories[0] || '');
-  } else {
-    sel.value = state.categories[0] || '';
   }
-
-  const toysContainer = document.getElementById('ch_toys_container');
-  const activeToys = isEdit && ch.toys ? ch.toys : [];
-  TOY_OPTIONS.forEach(toy => {
-    const lbl = document.createElement('label');
-    lbl.style = 'display:flex;align-items:center;gap:4px;cursor:pointer;font-size:13px;';
-    const chk = document.createElement('input');
-    chk.type = 'checkbox';
-    chk.value = toy.id;
-    if (activeToys.includes(toy.id)) chk.checked = true;
-    lbl.appendChild(chk);
-    lbl.appendChild(document.createTextNode(' ' + toy.name));
-    toysContainer.appendChild(lbl);
-  });
 
   const textarea = document.getElementById('ch_text');
   document.getElementById('ch_insert_player').addEventListener('click', (ev) => { ev.preventDefault(); insertAtCursor(textarea, '{player}'); });
 
   document.getElementById('ch_save').addEventListener('click', () => {
     const text = document.getElementById('ch_text').value.trim();
-    const category = (sel && sel.value) ? sel.value.trim() : DEFAULT_CATEGORIES[1];
     const actorGender = (document.querySelector('input[name="actor_sel"]:checked') || {}).value || 'any';
     const targetGender = (document.querySelector('input[name="target_sel"]:checked') || {}).value || 'any';
-    const selectedToys = [];
-    toysContainer.querySelectorAll('input[type="checkbox"]:checked').forEach(c => selectedToys.push(c.value));
 
     if (!text) { alert('Texto é obrigatório'); return; }
-    if (isEdit) {
-      ch.text = text; ch.category = category; ch.actorGender = actorGender; ch.targetGender = targetGender; ch.allowSelf = false; ch.toys = selectedToys;
-      if (typeof ch.weight === 'undefined') ch.weight = 2;
+
+    if (isPublic) {
+      if (isEdit) {
+        ch.text = text; ch.actorGender = actorGender; ch.targetGender = targetGender;
+        if (typeof ch.weight === 'undefined') ch.weight = 2;
+      } else {
+        state.publicChallenges.push({ id: uid('pc'), text, actorGender, targetGender, weight: 2 });
+      }
+      state.publicDeck = { w1: [], w2: [] };
     } else {
-      state.challenges.push({ id: uid('c'), text, category, actorGender, targetGender, allowSelf: false, weight: 2, toys: selectedToys });
+      const category = (sel && sel.value) ? sel.value.trim() : DEFAULT_CATEGORIES[1];
+      const selectedToys = [];
+      toysContainer.querySelectorAll('input[type="checkbox"]:checked').forEach(c => selectedToys.push(c.value));
+
+      if (isEdit) {
+        ch.text = text; ch.category = category; ch.actorGender = actorGender; ch.targetGender = targetGender; ch.allowSelf = false; ch.toys = selectedToys;
+        if (typeof ch.weight === 'undefined') ch.weight = 2;
+      } else {
+        state.challenges.push({ id: uid('c'), text, category, actorGender, targetGender, allowSelf: false, weight: 2, toys: selectedToys });
+      }
+      state.categoryDecks = {};
     }
-    state.categoryDecks = {};
+
     saveState(); closeModal(); renderChallenges();
   });
 
   if (isEdit) {
     document.getElementById('ch_delete').addEventListener('click', () => {
       if (!confirm('Excluir desafio?')) return;
-      state.challenges = state.challenges.filter(x => x.id !== ch.id);
-      state.categoryDecks = {};
+      if (isPublic) {
+        state.publicChallenges = state.publicChallenges.filter(x => x.id !== ch.id);
+        state.publicDeck = { w1: [], w2: [] };
+      } else {
+        state.challenges = state.challenges.filter(x => x.id !== ch.id);
+        state.categoryDecks = {};
+      }
       saveState(); closeModal(); renderChallenges();
     });
   }

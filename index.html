@@ -43,7 +43,8 @@
     <div class="title">Brincadeiras<br>Gostosas</div>
     <div class="home-buttons-wrap">
       <div class="main-buttons">
-        <button id="btnPlay" class="btn">Jogar</button>
+        <button id="btnPlaySolo" class="btn">Jogar a sós</button>
+        <button id="btnPlayPublic" class="btn">Jogar em público</button>
         <button id="btnConfig" class="btn ghost">Configurações</button>
       </div>
     </div>
@@ -51,7 +52,7 @@
 
   <!-- PLAY -->
   <div id="screenPlay" class="screen" aria-hidden="true">
-    <div style="text-align:center;margin-top:16px">
+    <div id="currentCategoryPillWrap" style="text-align:center;margin-top:16px">
       <span class="category-pill" id="currentCategoryPill">—</span>
     </div>
     <div id="resultArea" class="fade hidden" aria-hidden="true">
@@ -75,7 +76,8 @@
     <div class="config-buttons-wrap">
       <div class="main-buttons">
         <button id="cfg_players" class="btn ghost">Jogadores</button>
-        <button id="cfg_challenges" class="btn ghost">Desafios</button>
+        <button id="cfg_challenges_solo" class="btn ghost">Desafios (A sós)</button>
+        <button id="cfg_challenges_public" class="btn ghost">Desafios (Em público)</button>
         <button id="cfg_timer" class="btn ghost">Cronômetro</button>
         <button id="cfg_reset" class="btn ghost">Resetar configurações</button>
       </div>
@@ -99,14 +101,14 @@
   <!-- CHALLENGES -->
   <div id="screenChallenges" class="screen" aria-hidden="true">
     <div class="section-header">
-      <h2>Desafios</h2>
+      <h2 id="challengesScreenTitle">Desafios</h2>
       <div class="section-header-actions">
         <button id="exportChallengesBtn" class="small" title="Exportar Dados">Exportar</button>
         <button id="importChallengesBtn" class="small" title="Importar CSV ou JSON">Importar</button>
         <button id="addChallengeBtn" class="small">+ Desafio</button>
       </div>
     </div>
-    <div style="margin-bottom: 12px; display: flex; align-items: center; gap: 8px;">
+    <div id="challengeCategoryFilterWrap" style="margin-bottom: 12px; display: flex; align-items: center; gap: 8px;">
       <label for="challengeCategoryFilter" style="font-size: 13px; font-weight: 500; color: var(--muted);">Filtrar:</label>
       <select id="challengeCategoryFilter" class="select-white" style="flex:1;">
         <option value="all">Todas as Categorias</option>
