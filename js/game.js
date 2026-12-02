@@ -22,12 +22,14 @@ export function eligibleTargets(actor) {
 /**
  * Verifica se um desafio é compatível com ator e alvo.
  */
-export function challengeCompatible(ch, actor, target) {
+export function challengeCompatible(ch, actor, target, isPublic = false) {
   if (ch.actorGender && ch.actorGender !== 'any' && ch.actorGender !== actor.gender) return false;
   if (ch.targetGender && ch.targetGender !== 'any' && ch.targetGender !== target.gender) return false;
-  if (!ch.allowSelf && actor.id === target.id) return false;
-  
-  if (Array.isArray(ch.toys) && ch.toys.length > 0) {
+  if (isPublic || !ch.allowSelf) {
+    if (actor.id === target.id) return false;
+  }
+
+  if (!isPublic && Array.isArray(ch.toys) && ch.toys.length > 0) {
     const availToys = Array.isArray(state.selectedToys) ? state.selectedToys : [];
     for (let i = 0; i < ch.toys.length; i++) {
       if (!availToys.includes(ch.toys[i])) {
@@ -40,7 +42,7 @@ export function challengeCompatible(ch, actor, target) {
 }
 
 /**
- * Inicializa o deck (baralho embaralhado) para uma categoria.
+ * Inicializa o deck (baralho embaralhado) para uma categoria (modo a sós).
  * Separa desafios por peso (w1 = prioridade, w2 = normal).
  */
 export function initDeckForCategory(cat) {
@@ -57,7 +59,34 @@ export function initDeckForCategory(cat) {
 }
 
 /**
- * Sorteia uma rodada (ator + alvo + desafio) dentro da categoria atual.
+ * Inicializa o deck único para o modo em público.
+ */
+export function initPublicDeck() {
+  const w1 = state.publicChallenges.filter(c => Number(c.weight) === 1).map(c => c.id);
+  const w2 = state.publicChallenges.filter(c => Number(c.weight) !== 1).map(c => c.id);
+  state.publicDeck = {
+    w1: shuffle(w1),
+    w2: shuffle(w2),
+  };
+  saveState();
+}
+
+function popCompatibleFromPool(poolArr, sourceList, actor, target, isPublic) {
+  if (!Array.isArray(poolArr)) return null;
+  for (let i = 0; i < poolArr.length; i++) {
+    const cid = poolArr[i];
+    const ch = sourceList.find(x => x.id === cid);
+    if (!ch) continue;
+    if (challengeCompatible(ch, actor, target, isPublic)) {
+      poolArr.splice(i, 1);
+      return ch;
+    }
+  }
+  return null;
+}
+
+/**
+ * Sorteia uma rodada (ator + alvo + desafio) de acordo com o modo ativo (solo ou public).
  * Prioriza desafios de peso 1 (w1) antes dos de peso 2 (w2).
  * Retorna { actor, target, challenge } ou null se não encontrar combinação válida.
  */
@@ -68,14 +97,23 @@ export function pickRound() {
   const total = state.players.length;
   if (total === 0) return null;
 
+  const isPublic = state.gameMode === 'public';
   let start = (typeof state.nextActorIndex === 'number') ? state.nextActorIndex % total : 0;
-  const currentCategory = state.categories[state.currentCategoryIndex];
-  if (!currentCategory) return null;
 
-  // Garante que o deck existe
-  const deckKey = String(currentCategory);
-  if (!state.categoryDecks[deckKey]) {
-    initDeckForCategory(currentCategory);
+  let currentCategory = null;
+  let deckKey = null;
+
+  if (isPublic) {
+    if (!state.publicDeck || (!state.publicDeck.w1.length && !state.publicDeck.w2.length)) {
+      initPublicDeck();
+    }
+  } else {
+    currentCategory = state.categories[state.currentCategoryIndex];
+    if (!currentCategory) return null;
+    deckKey = String(currentCategory);
+    if (!state.categoryDecks[deckKey]) {
+      initDeckForCategory(currentCategory);
+    }
   }
 
   for (let trial = 0; trial < total; trial++) {
@@ -87,35 +125,23 @@ export function pickRound() {
     if (!targets.length) continue;
 
     const target = rand(targets);
-    const deck = state.categoryDecks[deckKey];
+    const sourceList = isPublic ? state.publicChallenges : state.challenges;
+    const deck = isPublic ? state.publicDeck : state.categoryDecks[deckKey];
 
-    // Helper: tira próximo desafio compatível de um pool
-    function popCompatibleFromPool(poolArr) {
-      for (let i = 0; i < poolArr.length; i++) {
-        const cid = poolArr[i];
-        const ch = state.challenges.find(x => x.id === cid);
-        if (!ch) continue;
-        if (challengeCompatible(ch, actor, target)) {
-          poolArr.splice(i, 1);
-          return ch;
-        }
-      }
-      return null;
-    }
-
-    // Prioridade: w1 primeiro
-    let chosen = null;
-    if (deck && deck.w1 && deck.w1.length) {
-      chosen = popCompatibleFromPool(deck.w1);
-    }
-    // Depois w2
-    if (!chosen && deck && deck.w2 && deck.w2.length) {
-      chosen = popCompatibleFromPool(deck.w2);
-    }
-    // Fallback: qualquer desafio compatível na categoria
+    let chosen = popCompatibleFromPool(deck?.w1, sourceList, actor, target, isPublic);
     if (!chosen) {
-      const pool = state.challenges.filter(
-        ch => (ch.category || '') === currentCategory && challengeCompatible(ch, actor, target)
+      chosen = popCompatibleFromPool(deck?.w2, sourceList, actor, target, isPublic);
+    }
+
+    if (!chosen && isPublic) {
+      initPublicDeck();
+      chosen = popCompatibleFromPool(state.publicDeck.w1, sourceList, actor, target, true)
+        || popCompatibleFromPool(state.publicDeck.w2, sourceList, actor, target, true);
+    }
+
+    if (!chosen) {
+      const pool = sourceList.filter(ch =>
+        (isPublic || (ch.category || '') === currentCategory) && challengeCompatible(ch, actor, target, isPublic)
       );
       if (pool.length) chosen = rand(pool);
     }

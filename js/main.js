@@ -3,7 +3,7 @@
 import { uid, inferCategoryFromText, mapPortugueseGender, STORAGE_KEY } from './utils.js';
 import { DEFAULT_CATEGORIES } from './data.js';
 import { state, saveState, initState } from './state.js';
-import { pickRound, initDeckForCategory } from './game.js';
+import { pickRound, initDeckForCategory, initPublicDeck } from './game.js';
 import {
   showScreen, goBack, renderAll, renderResult,
   renderChallenges, openPlayerModal, openChallengeModal,
@@ -16,7 +16,8 @@ document.addEventListener('DOMContentLoaded', () => {
   initState();
 
   /* ---------- Referências DOM ---------- */
-  const btnPlayHome = document.getElementById('btnPlay');
+  const btnPlaySolo = document.getElementById('btnPlaySolo');
+  const btnPlayPublic = document.getElementById('btnPlayPublic');
   const btnPlayFromPlayers = document.getElementById('btnPlayFromPlayers');
   const btnBack = document.getElementById('btnBack');
   const btnNextLevel = document.getElementById('btnNextLevel');
@@ -79,17 +80,25 @@ document.addEventListener('DOMContentLoaded', () => {
       openPlayerModal();
       return;
     }
-    state.currentCategoryIndex = 0;
-    saveState();
-    const cat = state.categories[state.currentCategoryIndex];
-    initDeckForCategory(cat);
-    updateCurrentCategoryPill();
+
+    if (state.gameMode === 'public') {
+      initPublicDeck();
+      playTimerContainer.style.display = 'none';
+    } else {
+      state.currentCategoryIndex = 0;
+      saveState();
+      const cat = state.categories[state.currentCategoryIndex];
+      initDeckForCategory(cat);
+      updateCurrentCategoryPill();
+      btnNextLevel.textContent = state.categories.length <= 1 ? 'Finalizar' : 'Próximo nível';
+    }
+
     showScreen('play');
     resultArea.classList.add('hidden');
     setTimeout(() => {
       const r = pickRound();
       if (!r) { 
-        alert('Restrição: Não foi possível encontrar um desafio compatível com o gênero/orientação dos jogadores ativos nesta categoria.\n\nAdicione novos jogadores com orientações diferentes ou adicione desafios sem restrição de gênero.'); 
+        alert('Restrição: Não foi possível encontrar um desafio compatível com o gênero/orientação dos jogadores ativos.\n\nAdicione novos jogadores com orientações diferentes ou adicione desafios sem restrição de gênero.'); 
         goBack();
         return; 
       }
@@ -108,7 +117,7 @@ document.addEventListener('DOMContentLoaded', () => {
       currentCountdownInterval = null;
     }
 
-    if (!state.timerEnabled) {
+    if (state.gameMode === 'public' || !state.timerEnabled) {
       playTimerContainer.style.display = 'none';
       return;
     }
@@ -187,13 +196,31 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
   
-  btnPlayHome.addEventListener('click', () => openToysSelectionModal(startCountdownThenPlay));
-  if (btnPlayFromPlayers) btnPlayFromPlayers.addEventListener('click', () => openToysSelectionModal(startCountdownThenPlay));
+  btnPlaySolo.addEventListener('click', () => {
+    state.gameMode = 'solo';
+    saveState();
+    openToysSelectionModal(startCountdownThenPlay);
+  });
+  btnPlayPublic.addEventListener('click', () => {
+    state.gameMode = 'public';
+    saveState();
+    startCountdownThenPlay();
+  });
+  if (btnPlayFromPlayers) {
+    btnPlayFromPlayers.addEventListener('click', () => {
+      if (state.gameMode === 'public') startCountdownThenPlay();
+      else openToysSelectionModal(startCountdownThenPlay);
+    });
+  }
   document.getElementById('btnConfig').addEventListener('click', () => { showScreen('config'); renderAll(); });
 
   // Próximo nível
   btnNextLevel.addEventListener('click', () => {
     if (state.currentCategoryIndex >= state.categories.length - 1) {
+      if (currentCountdownInterval) {
+        clearInterval(currentCountdownInterval);
+        currentCountdownInterval = null;
+      }
       showScreen('home');
       return;
     }
@@ -226,7 +253,9 @@ document.addEventListener('DOMContentLoaded', () => {
     await new Promise(res => setTimeout(res, ANIM_MS));
     const r = pickRound();
     if (!r) {
-      alert('Sem combinação válida na categoria atual');
+      alert(state.gameMode === 'public'
+        ? 'Sem combinação válida. Verifique os jogadores ativos e os desafios disponíveis.'
+        : 'Sem combinação válida na categoria atual');
       resultArea.classList.remove('hidden');
       return;
     }
@@ -237,7 +266,18 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Config: Menus
   document.getElementById('cfg_players').addEventListener('click', () => showScreen('players'));
-  document.getElementById('cfg_challenges').addEventListener('click', () => showScreen('challenges'));
+  document.getElementById('cfg_challenges_solo').addEventListener('click', () => {
+    state.challengesScope = 'solo';
+    saveState();
+    renderChallenges();
+    showScreen('challenges');
+  });
+  document.getElementById('cfg_challenges_public').addEventListener('click', () => {
+    state.challengesScope = 'public';
+    saveState();
+    renderChallenges();
+    showScreen('challenges');
+  });
   document.getElementById('cfg_timer').addEventListener('click', () => showScreen('timerSettings'));
   document.getElementById('addPlayerBtn').addEventListener('click', () => openPlayerModal());
   document.getElementById('addChallengeBtn').addEventListener('click', () => openChallengeModal());
@@ -308,11 +348,19 @@ document.addEventListener('DOMContentLoaded', () => {
             actorGender: c.actorGender || 'any', targetGender: c.targetGender || 'any',
             allowSelf: !!c.allowSelf, weight: (typeof c.weight !== 'undefined' ? c.weight : 2)
           }, c));
+          if (Array.isArray(obj.publicChallenges)) {
+            state.publicChallenges = obj.publicChallenges.map(c => Object.assign({
+              id: c.id || uid('pc'), text: c.text || c.desafio || 'Desafio',
+              actorGender: c.actorGender || 'any', targetGender: c.targetGender || 'any',
+              weight: (typeof c.weight !== 'undefined' ? c.weight : 2)
+            }, c));
+          }
           state.categories = Array.isArray(obj.categories) && obj.categories.length
             ? obj.categories : DEFAULT_CATEGORIES.slice();
           state.nextActorIndex = 0;
           state.currentCategoryIndex = 0;
           state.categoryDecks = {};
+          state.publicDeck = { w1: [], w2: [] };
           saveState(); renderAll(); alert('Importação concluída.');
         } catch (err) {
           console.error(err);
@@ -340,13 +388,24 @@ document.addEventListener('DOMContentLoaded', () => {
           hiddenCsvInput.value = '';
           return;
         }
-        if (!confirm('Importar o CSV irá SUBSTITUIR todos os desafios atuais. Deseja continuar?')) {
+        if (!confirm('Importar o CSV irá SUBSTITUIR todos os desafios atuais deste modo. Deseja continuar?')) {
           hiddenCsvInput.value = '';
           return;
         }
-        state.challenges = parsed.map(c => Object.assign({ id: uid('c'), weight: (typeof c.weight !== 'undefined' ? c.weight : 2) }, c));
+        if (state.challengesScope === 'public') {
+          state.publicChallenges = parsed.map(c => ({
+            id: uid('pc'),
+            text: c.text,
+            actorGender: c.actorGender,
+            targetGender: c.targetGender,
+            weight: (typeof c.weight !== 'undefined' ? c.weight : 2)
+          }));
+          state.publicDeck = { w1: [], w2: [] };
+        } else {
+          state.challenges = parsed.map(c => Object.assign({ id: uid('c'), weight: (typeof c.weight !== 'undefined' ? c.weight : 2) }, c));
+          state.categoryDecks = {};
+        }
         state.nextActorIndex = 0;
-        state.categoryDecks = {};
         saveState(); renderChallenges(); alert('Importação de desafios concluída.');
       } catch (err) {
         console.error(err);
@@ -365,9 +424,11 @@ document.addEventListener('DOMContentLoaded', () => {
     state.players = [];
     state.categories = DEFAULT_CATEGORIES.slice();
     state.challenges = [];
+    state.publicChallenges = [];
     state.nextActorIndex = 0;
     state.currentCategoryIndex = 0;
     state.categoryDecks = {};
+    state.publicDeck = { w1: [], w2: [] };
     state.timerEnabled = false;
     state.timerMinutes = 1;
     state.timerSeconds = 0;
