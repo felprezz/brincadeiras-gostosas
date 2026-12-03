@@ -33,9 +33,9 @@
   --cat-preliminares-dim: rgba(201, 184, 232, 0.12);
   --cat-preliminares-glow: rgba(201, 184, 232, 0.06);
 
-  --cat-masturbacao:     #B8A0D8;  /* Purple médio */
-  --cat-masturbacao-dim: rgba(184, 160, 216, 0.14);
-  --cat-masturbacao-glow: rgba(184, 160, 216, 0.06);
+  --cat-masturbacao:     #D99DA2;  /* Entre lavanda e coral */
+  --cat-masturbacao-dim: rgba(217, 157, 162, 0.14);
+  --cat-masturbacao-glow: rgba(217, 157, 162, 0.06);
 
   --cat-oral:            #E8825C;  /* Coral — esquentando */
   --cat-oral-dim:        rgba(232, 130, 92, 0.12);
@@ -329,7 +329,7 @@ html, body {
 .challenge-card:hover { transform: translateY(-2px); }
 .challenge-card[data-cat="aquecimento"]:hover  { box-shadow: 0 8px 24px rgba(232, 224, 123, 0.25); }
 .challenge-card[data-cat="preliminares"]:hover { box-shadow: 0 8px 24px rgba(201, 184, 232, 0.25); }
-.challenge-card[data-cat="masturbacao"]:hover  { box-shadow: 0 8px 24px rgba(184, 160, 216, 0.25); }
+.challenge-card[data-cat="masturbacao"]:hover  { box-shadow: 0 8px 24px rgba(217, 157, 162, 0.25); }
 .challenge-card[data-cat="oral"]:hover         { box-shadow: 0 8px 24px rgba(232, 130, 92, 0.25); }
 .challenge-card[data-cat="submissao"]:hover    { box-shadow: 0 8px 24px rgba(224, 96, 64, 0.25); }
 .challenge-card[data-cat="pesado"]:hover       { box-shadow: 0 8px 24px rgba(224, 64, 64, 0.25); }
@@ -432,7 +432,7 @@ html, body {
   margin: 0;
 }
 
-.section-header-actions { display: flex; gap: 8px; align-items: center; }
+.section-header-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
 
 /* ---------- Muted ---------- */
 .muted { color: var(--muted); font-size: 13px; }
@@ -523,10 +523,30 @@ footer {
   min-width: 340px; max-width: 90vw; color: var(--white);
   border: 1px solid var(--border);
   box-shadow: 0 24px 64px rgba(0, 0, 0, 0.6);
+  max-height: 85dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .modal-content h3 { margin: 0 0 16px 0; font-size: 18px; font-weight: 600; }
 .modal-actions-right { display: flex; gap: 8px; justify-content: flex-end; align-items: center; margin-top: 16px; }
+
+.dialog-message {
+  color: var(--muted); font-size: 14px; line-height: 1.55;
+  margin: 0; overflow-wrap: anywhere;
+}
+
+.dialog-input {
+  width: 100%; margin-top: 14px; background: var(--bg);
+  color: var(--white); border: 1px solid var(--border);
+  padding: 12px 14px; border-radius: 12px; font-size: 16px;
+  box-sizing: border-box;
+}
+.dialog-input:focus { outline: none; border-color: var(--primary); }
+.dialog-input::placeholder { color: var(--muted-light); }
+
+.dialog-danger { background: var(--danger); color: #fff; }
+.dialog-danger:hover { background: #c94646; }
 
 .insert-btn {
   background: var(--cat-aquecimento-dim); border: none;
@@ -625,6 +645,124 @@ footer {
   filter: brightness(1.1);
 }
 
+/* ---------- Revelar desafio (modo público) ---------- */
+.reveal-prompt { display: none; }
+
+.result-card.concealed .result-actor,
+.result-card.concealed .result-text,
+.result-card.concealed #btnAgain {
+  display: none;
+}
+
+.result-card.concealed .reveal-prompt {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 18px;
+}
+
+.reveal-label {
+  font-size: 14px;
+  font-weight: 500;
+  opacity: 0.8;
+  letter-spacing: 0.02em;
+}
+
+.reveal-actor-name {
+  font-size: 26px;
+  line-height: 1.1;
+}
+
+/* ---------- Controles do cronômetro ---------- */
+.timer-controls {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin-top: 14px;
+}
+
+.timer-btn {
+  background: var(--result-cat-color, var(--primary));
+  color: var(--result-cat-text, #111114);
+  border: 1px solid transparent;
+  padding: 9px 18px;
+  border-radius: var(--radius-pill);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.timer-btn:hover { filter: brightness(1.08); transform: translateY(-1px); }
+.timer-btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; filter: none; }
+
+.timer-btn.secondary {
+  background: transparent;
+  border-color: currentColor;
+  color: var(--result-cat-color, var(--primary));
+}
+
+/* ---------- Avisos ---------- */
+.notice-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: rgba(232, 224, 123, 0.10);
+  border: 1px solid rgba(232, 224, 123, 0.35);
+  color: var(--white);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  margin-bottom: 12px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.notice-box strong { color: var(--cat-aquecimento); }
+.notice-box p { margin: 6px 0 0; }
+
+.notice-link {
+  align-self: flex-start;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: var(--cat-aquecimento);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* ---------- Como jogar ---------- */
+.howto { font-size: 14px; line-height: 1.55; color: var(--white); }
+.howto p { margin: 8px 0; color: var(--muted); }
+.howto strong { color: var(--white); }
+.howto h4 {
+  margin: 18px 0 4px;
+  font-size: 14px;
+  color: var(--primary);
+  letter-spacing: 0.01em;
+}
+.howto ul { margin: 6px 0; padding-left: 20px; color: var(--muted); }
+.howto li { margin: 4px 0; }
+
+/* ---------- Botão secundário pequeno ---------- */
+.btn-ghost-small {
+  background: transparent;
+  border: 1px solid var(--border);
+  color: var(--white);
+  padding: 10px 16px;
+  border-radius: var(--radius-sm);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: var(--transition);
+}
+.btn-ghost-small:hover { background: rgba(255, 255, 255, 0.06); }
+
 /* Category pill (play screen) */
 .category-pill {
   display: inline-block;
@@ -690,7 +828,8 @@ footer {
 /* ---------- Next Level Bar ---------- */
 .next-level-bar {
   position: fixed; left: 0; right: 0; bottom: 40px;
-  padding: 8px 16px; display: none; justify-content: center; z-index: 2000;
+  padding: 8px 16px; display: none; justify-content: center; align-items: center;
+  gap: 10px; z-index: 2000;
 }
 
 .next-level-btn {
@@ -722,6 +861,7 @@ footer {
   .count-number { font-size: 84px; }
   .modal-content { min-width: auto; width: calc(100vw - 32px); padding: 20px 16px; }
   .back-btn { top: 12px; left: 12px; width: 36px; height: 36px; }
+  .next-level-btn { padding: 10px 18px; font-size: 13px; }
 }
 
 @media (min-width: 520px) {

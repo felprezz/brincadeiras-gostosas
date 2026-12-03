@@ -2,7 +2,7 @@
 
 import { escapeHtml, uid, insertAtCursor, unifyArticlesForPlayerPlaceholders, TOY_OPTIONS } from './utils.js';
 import { DEFAULT_CATEGORIES } from './data.js';
-import { state, saveState } from './state.js';
+import { state, saveState, markBuiltinDeleted } from './state.js';
 
 /* ---------- Referências DOM ---------- */
 const screens = {
@@ -29,12 +29,15 @@ const currentCategoryPill = document.getElementById('currentCategoryPill');
 const resultCard = document.getElementById('resultCard');
 const resultActor = document.getElementById('resultActor');
 const resultChallenge = document.getElementById('resultChallenge');
+const revealActorName = document.getElementById('revealActorName');
+const btnReveal = document.getElementById('btnReveal');
+const publicChallengesNotice = document.getElementById('publicChallengesNotice');
 
 /* ---------- Mapeamento de cores por categoria ----------
    Fria (leve) → Quente (pesado):
    Aquecimento → Amarelo
    Preliminares → Lavender
-   Masturbação → Purple
+   Masturbação → Rosé entre lavanda e coral
    Oral → Coral
    Submissão → Laranja-vermelho
    Pesado → Vermelho
@@ -42,7 +45,7 @@ const resultChallenge = document.getElementById('resultChallenge');
 const CATEGORY_COLORS = {
   aquecimento:  { color: '#E8E07B', text: '#111114', dim: 'rgba(232, 224, 123, 0.12)', glow: 'rgba(232, 224, 123, 0.15)' },
   preliminares: { color: '#C9B8E8', text: '#111114', dim: 'rgba(201, 184, 232, 0.12)', glow: 'rgba(201, 184, 232, 0.15)' },
-  masturbacao:  { color: '#B8A0D8', text: '#111114', dim: 'rgba(184, 160, 216, 0.14)', glow: 'rgba(184, 160, 216, 0.15)' },
+  masturbacao:  { color: '#D99DA2', text: '#111114', dim: 'rgba(217, 157, 162, 0.14)', glow: 'rgba(217, 157, 162, 0.15)' },
   oral:         { color: '#E8825C', text: '#111114', dim: 'rgba(232, 130, 92, 0.12)',  glow: 'rgba(232, 130, 92, 0.15)' },
   submissao:    { color: '#E06040', text: '#ffffff', dim: 'rgba(224, 96, 64, 0.12)',   glow: 'rgba(224, 96, 64, 0.15)' },
   pesado:       { color: '#E04040', text: '#ffffff', dim: 'rgba(224, 64, 64, 0.12)',   glow: 'rgba(224, 64, 64, 0.15)' },
@@ -83,8 +86,11 @@ function genderLabel(g) {
 export let historyStack = ['home'];
 
 export function showScreen(name) {
-  Object.values(screens).forEach(s => s.classList.remove('active'));
-  if (screens[name]) screens[name].classList.add('active');
+  Object.entries(screens).forEach(([key, s]) => {
+    const isActive = key === name;
+    s.classList.toggle('active', isActive);
+    s.setAttribute('aria-hidden', isActive ? 'false' : 'true');
+  });
 
   // Botão voltar: visível em todas exceto home
   if (name === 'home') {
@@ -131,6 +137,108 @@ export function closeModal() {
 
 overlay.addEventListener('click', closeModal);
 
+/* ---------- Diálogos no estilo do app (substituem alert/confirm/prompt) ---------- */
+const appDialogOverlay = document.getElementById('appDialogOverlay');
+const appDialog = document.getElementById('appDialog');
+
+function closeAppDialog() {
+  appDialogOverlay.style.display = 'none';
+  appDialog.style.display = 'none';
+  appDialog.innerHTML = '';
+  appDialog.removeAttribute('role');
+  appDialog.removeAttribute('aria-modal');
+  appDialog.removeAttribute('aria-labelledby');
+}
+
+function openAppDialog(options = {}) {
+  const {
+    title = 'Aviso',
+    message = '',
+    mode = 'alert',
+    confirmText = 'OK',
+    cancelText = 'Cancelar',
+    value = '',
+    placeholder = '',
+    danger = false
+  } = options;
+
+  const isPrompt = mode === 'prompt';
+  const isConfirm = mode === 'confirm';
+  const cancelValue = isPrompt ? null : (isConfirm ? false : undefined);
+
+  return new Promise(resolve => {
+    const html = `
+      <h3 id="appDlgTitle">${escapeHtml(title)}</h3>
+      <div id="appDlgMsg" class="dialog-message">${escapeHtml(message).replace(/\n/g, '<br>')}</div>
+      ${isPrompt ? `<input id="appDlgInput" class="dialog-input" type="text" value="${escapeHtml(value)}" placeholder="${escapeHtml(placeholder)}" />` : ''}
+      <div class="modal-actions-right">
+        ${(isConfirm || isPrompt) ? `<button id="appDlgCancel" class="btn-ghost-small" type="button">${escapeHtml(cancelText)}</button>` : ''}
+        <button id="appDlgOk" class="btn-primary-small${danger ? ' dialog-danger' : ''}" type="button">${escapeHtml(confirmText)}</button>
+      </div>
+    `;
+    appDialogOverlay.style.display = 'block';
+    appDialog.style.display = 'block';
+    appDialog.innerHTML = `<div class="modal-content">${html}</div>`;
+    appDialog.setAttribute('role', (isConfirm || isPrompt) ? 'dialog' : 'alertdialog');
+    appDialog.setAttribute('aria-modal', 'true');
+    appDialog.setAttribute('aria-labelledby', 'appDlgTitle');
+
+    let finished = false;
+    const finish = result => {
+      if (finished) return;
+      finished = true;
+      document.removeEventListener('keydown', onKey);
+      appDialogOverlay.removeEventListener('click', onOverlay);
+      closeAppDialog();
+      resolve(result);
+    };
+    const onKey = event => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        finish(cancelValue);
+      }
+    };
+    const onOverlay = () => finish(cancelValue);
+
+    document.addEventListener('keydown', onKey);
+    appDialogOverlay.addEventListener('click', onOverlay);
+
+    const okBtn = document.getElementById('appDlgOk');
+    const cancelBtn = document.getElementById('appDlgCancel');
+    const input = document.getElementById('appDlgInput');
+
+    okBtn.addEventListener('click', () => {
+      if (isPrompt) finish(input ? input.value : '');
+      else finish(isConfirm ? true : undefined);
+    });
+    if (cancelBtn) cancelBtn.addEventListener('click', () => finish(cancelValue));
+    if (input) {
+      input.focus();
+      input.select();
+      input.addEventListener('keydown', event => {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          okBtn.click();
+        }
+      });
+    } else {
+      okBtn.focus();
+    }
+  });
+}
+
+export function appAlert(message, options = {}) {
+  return openAppDialog({ mode: 'alert', title: 'Aviso', ...options, message });
+}
+
+export function appConfirm(message, options = {}) {
+  return openAppDialog({ mode: 'confirm', title: 'Confirmar', ...options, message });
+}
+
+export function appPrompt(message, options = {}) {
+  return openAppDialog({ mode: 'prompt', title: 'Digite', ...options, message });
+}
+
 /* ---------- Pill da categoria atual (com cores!) ---------- */
 export function updateCurrentCategoryPill() {
   const cat = state.categories[state.currentCategoryIndex] || '—';
@@ -164,10 +272,15 @@ export function renderResult(r) {
   resultActor.textContent = r.actor.name;
   resultActor.className = 'result-actor titan-font';
   let text = r.challenge.text || '';
-  text = unifyArticlesForPlayerPlaceholders(text);
-  text = text.replace(/\{player\}/gi, r.target.name);
+  text = unifyArticlesForPlayerPlaceholders(text, r.target.gender);
+  text = text.replace(/\{player\}/gi, () => r.target.name);
   resultChallenge.textContent = text;
   resultChallenge.className = 'result-text titan-font';
+
+  // No modo público, esconde o desafio até o celular ser entregue e revelado.
+  const concealed = state.gameMode === 'public';
+  resultCard.classList.toggle('concealed', concealed);
+  if (revealActorName) revealActorName.textContent = r.actor.name;
 
   const playScreen = document.getElementById('screenPlay');
   if (state.gameMode === 'public') {
@@ -180,6 +293,12 @@ export function renderResult(r) {
     const cat = state.categories[state.currentCategoryIndex] || r.challenge.category || '';
     applyCategoryColorsToPlayScreen(cat);
   }
+}
+
+if (btnReveal) {
+  btnReveal.addEventListener('click', () => {
+    resultCard.classList.remove('concealed');
+  });
 }
 
 export function renderPlayers() {
@@ -216,9 +335,14 @@ export function renderPlayers() {
     delBtn.className = 'icon-btn';
     delBtn.title = 'Excluir';
     delBtn.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 6h18" stroke-width="1.4" stroke-linecap="round"/><path d="M8 6v12a2 2 0 002 2h4a2 2 0 002-2V6" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 11v6M14 11v6" stroke-width="1.4" stroke-linecap="round"/></svg>`;
-    delBtn.addEventListener('click', (e) => {
+    delBtn.addEventListener('click', async (e) => {
       e.stopPropagation();
-      if (confirm('Excluir jogador ' + p.name + '?')) {
+      const ok = await appConfirm(`Excluir o jogador "${p.name}"?`, {
+        title: 'Excluir jogador',
+        confirmText: 'Excluir',
+        danger: true
+      });
+      if (ok) {
         const idx = state.players.indexOf(p);
         if (idx > -1) {
           state.players.splice(idx, 1);
@@ -262,12 +386,15 @@ export function openPlayerModal(player) {
     document.getElementById('pm_orientation').value = player.orientation;
     document.getElementById('pm_active').checked = !!player.active;
   }
-  document.getElementById('pm_save').addEventListener('click', () => {
+  document.getElementById('pm_save').addEventListener('click', async () => {
     const name = document.getElementById('pm_name').value.trim();
     const gender = document.getElementById('pm_gender').value;
     const orient = document.getElementById('pm_orientation').value;
     const active = document.getElementById('pm_active').checked;
-    if (!name) { alert('Nome é obrigatório'); return; }
+    if (!name) {
+      await appAlert('Informe um nome para o jogador.', { title: 'Nome obrigatório' });
+      return;
+    }
     if (isEdit) { player.name = name; player.gender = gender; player.orientation = orient; player.active = active; }
     else { state.players.push({ id: uid('p'), name, gender, orientation: orient, active }); }
     saveState(); closeModal(); renderPlayers();
@@ -300,6 +427,9 @@ export function renderChallenges() {
   }
   if (challengeCategoryFilterWrap) {
     challengeCategoryFilterWrap.style.display = isPublic ? 'none' : 'flex';
+  }
+  if (publicChallengesNotice) {
+    publicChallengesNotice.style.display = isPublic ? 'block' : 'none';
   }
 
   const filterSelect = document.getElementById('challengeCategoryFilter');
@@ -462,12 +592,27 @@ export function openChallengeModal(ch) {
   const textarea = document.getElementById('ch_text');
   document.getElementById('ch_insert_player').addEventListener('click', (ev) => { ev.preventDefault(); insertAtCursor(textarea, '{player}'); });
 
-  document.getElementById('ch_save').addEventListener('click', () => {
+  document.getElementById('ch_save').addEventListener('click', async () => {
     const text = document.getElementById('ch_text').value.trim();
     const actorGender = (document.querySelector('input[name="actor_sel"]:checked') || {}).value || 'any';
     const targetGender = (document.querySelector('input[name="target_sel"]:checked') || {}).value || 'any';
 
-    if (!text) { alert('Texto é obrigatório'); return; }
+    if (!text) {
+      await appAlert('Escreva o texto do desafio.', { title: 'Texto obrigatório' });
+      return;
+    }
+
+    if (isEdit) {
+      const categoryVal = (!isPublic && sel && sel.value) ? sel.value.trim() : '';
+      const categoryChanged = !isPublic && (ch.category || '') !== categoryVal;
+      const changed = (ch.text || '') !== text
+        || (ch.actorGender || 'any') !== actorGender
+        || (ch.targetGender || 'any') !== targetGender
+        || categoryChanged;
+      // Se o usuário editou um desafio padrão, ele deixa de ser "builtin"
+      // para que o merge não sobrescreva a edição no próximo carregamento.
+      if (changed) markBuiltinDeleted(ch.text, isPublic);
+    }
 
     if (isPublic) {
       if (isEdit) {
@@ -495,8 +640,14 @@ export function openChallengeModal(ch) {
   });
 
   if (isEdit) {
-    document.getElementById('ch_delete').addEventListener('click', () => {
-      if (!confirm('Excluir desafio?')) return;
+    document.getElementById('ch_delete').addEventListener('click', async () => {
+      const ok = await appConfirm('Excluir este desafio?', {
+        title: 'Excluir desafio',
+        confirmText: 'Excluir',
+        danger: true
+      });
+      if (!ok) return;
+      markBuiltinDeleted(ch.text, isPublic);
       if (isPublic) {
         state.publicChallenges = state.publicChallenges.filter(x => x.id !== ch.id);
         state.publicDeck = { w1: [], w2: [] };
@@ -532,8 +683,13 @@ export function renderCategories() {
     delBtn.className = 'icon-btn';
     delBtn.title = 'Excluir';
     delBtn.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 6h18" stroke-width="1.4" stroke-linecap="round"/><path d="M8 6v12a2 2 0 002 2h4a2 2 0 002-2V6" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 11v6M14 11v6" stroke-width="1.4" stroke-linecap="round"/></svg>`;
-    delBtn.addEventListener('click', () => {
-      if (confirm('Excluir categoria "' + c + '"?')) {
+    delBtn.addEventListener('click', async () => {
+      const ok = await appConfirm(`Excluir a categoria "${c}"?`, {
+        title: 'Excluir categoria',
+        confirmText: 'Excluir',
+        danger: true
+      });
+      if (ok) {
         state.categories.splice(i, 1);
         state.categoryDecks = {};
         saveState(); renderCategories();
@@ -627,4 +783,78 @@ export function openToysSelectionModal(onConfirm) {
     closeModal();
     if (onConfirm) onConfirm();
   });
+}
+
+/* ---------- Aviso do modo público ---------- */
+export function openPublicNoticeModal(onAccept) {
+  const html = `
+    <button id="pn_close_x" class="modal-close-x" aria-label="Fechar">✕</button>
+    <h3>Antes de jogar em público</h3>
+    <div class="notice-box" style="display:block;margin-bottom:16px;">
+      <strong>“Público” aqui significa discreto em bar, festa ou ambiente social.</strong>
+      <p>Não é para exposição em via pública nem para envolver pessoas de fora sem consentimento.</p>
+      <p>Você é responsável por garantir o consentimento, respeitar os limites do parceiro e das pessoas ao redor, e cumprir as leis do local.</p>
+    </div>
+    <div class="modal-actions-right">
+      <button id="pn_cancel" class="btn-ghost-small">Cancelar</button>
+      <button id="pn_accept" class="btn-primary-small">Entendi e concordo</button>
+    </div>
+  `;
+  openModalInner(html);
+  document.getElementById('pn_close_x').addEventListener('click', closeModal);
+  document.getElementById('pn_cancel').addEventListener('click', closeModal);
+  document.getElementById('pn_accept').addEventListener('click', () => {
+    state.publicNoticeAccepted = true;
+    saveState();
+    closeModal();
+    if (onAccept) onAccept();
+  });
+}
+
+/* ---------- Como jogar / onboarding ---------- */
+export function openHowToPlayModal() {
+  state.seenHowTo = true;
+  saveState();
+
+  const html = `
+    <button id="ht_close_x" class="modal-close-x" aria-label="Fechar">✕</button>
+    <h3>Como jogar</h3>
+    <div class="howto">
+      <p>O app sorteia desafios entre os jogadores ativos. Você pode jogar a sós (em casa) ou em público (discreto).</p>
+
+      <h4>Jogadores</h4>
+      <p>Adicione pelo menos 2 jogadores em <strong>Configurações → Jogadores</strong>. Gênero e orientação são usados para filtrar os desafios compatíveis.</p>
+
+      <h4>O que é {player}?</h4>
+      <p>Nos desafios, <strong>{player}</strong> é substituído pelo nome do alvo sorteado. Você pode usar esse marcador ao criar seus próprios desafios.</p>
+
+      <h4>Modos</h4>
+      <ul>
+        <li><strong>A sós:</strong> desafios em casa, divididos em categorias que esquentam aos poucos.</li>
+        <li><strong>Em público:</strong> brincadeiras discretas em bar, festa ou ambiente social — nunca exposição em via pública.</li>
+      </ul>
+
+      <h4>Brinquedos e cronômetro</h4>
+      <p>Antes de jogar a sós, escolha os brinquedos disponíveis. Desafios que precisam de algo que você não tem são filtrados. O cronômetro é opcional e agora pode ser iniciado, pausado e usado também no modo público.</p>
+
+      <h4>Segurança e consentimento</h4>
+      <ul>
+        <li>O app é para maiores de 18 anos.</li>
+        <li>Combine limites e uma palavra de segurança antes de começar.</li>
+        <li>Qualquer pessoa pode parar ou pular um desafio a qualquer momento.</li>
+        <li>Respeite o consentimento e as leis do local.</li>
+      </ul>
+    </div>
+    <div class="modal-actions-right">
+      <button id="ht_ok" class="btn-primary-small">Entendi</button>
+    </div>
+  `;
+  openModalInner(html);
+  document.getElementById('ht_close_x').addEventListener('click', closeModal);
+  document.getElementById('ht_ok').addEventListener('click', closeModal);
+}
+
+const publicNoticeMore = document.getElementById('publicNoticeMore');
+if (publicNoticeMore) {
+  publicNoticeMore.addEventListener('click', () => openPublicNoticeModal());
 }
