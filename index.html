@@ -45,6 +45,7 @@
       <div class="main-buttons">
         <button id="btnPlaySolo" class="btn">Jogar a sós</button>
         <button id="btnPlayPublic" class="btn">Jogar em público</button>
+        <button id="btnHowTo" class="btn ghost">Como jogar</button>
         <button id="btnConfig" class="btn ghost">Configurações</button>
       </div>
     </div>
@@ -59,13 +60,23 @@
       <div class="result-card" id="resultCard">
         <div class="result-actor" id="resultActor">—</div>
         <div class="result-text titan-font" id="resultChallenge">—</div>
+        <div id="revealPrompt" class="reveal-prompt">
+          <div class="reveal-label">Passe o celular para</div>
+          <div id="revealActorName" class="reveal-actor-name titan-font">—</div>
+          <button id="btnReveal" class="sort-button-large">Toque para revelar</button>
+        </div>
         <div>
           <button id="btnAgain" class="sort-button-large">Próximo</button>
         </div>
       </div>
       <!-- Cronômetro visível apenas se ativado -->
       <div id="playTimerContainer" class="play-timer-container" style="display:none">
-        <div class="play-timer-display titan-font" id="playTimerDisplay">00:00</div>
+        <div class="play-timer-display titan-font" id="playTimerDisplay" aria-live="polite">00:00</div>
+        <div class="timer-controls">
+          <button id="btnTimerStart" class="timer-btn" type="button">Iniciar</button>
+          <button id="btnTimerPause" class="timer-btn" type="button" style="display:none">Pausar</button>
+          <button id="btnTimerReset" class="timer-btn secondary" type="button">Reiniciar</button>
+        </div>
       </div>
     </div>
   </div>
@@ -103,10 +114,16 @@
     <div class="section-header">
       <h2 id="challengesScreenTitle">Desafios</h2>
       <div class="section-header-actions">
-        <button id="exportChallengesBtn" class="small" title="Exportar Dados">Exportar</button>
+        <button id="exportChallengesBtn" class="small" title="Exportar JSON">Exportar JSON</button>
+        <button id="exportCsvBtn" class="small" title="Exportar CSV">Exportar CSV</button>
         <button id="importChallengesBtn" class="small" title="Importar CSV ou JSON">Importar</button>
         <button id="addChallengeBtn" class="small">+ Desafio</button>
       </div>
+    </div>
+    <div id="publicChallengesNotice" class="notice-box" style="display:none;">
+      <strong>Modo público = discreto em bar/festa.</strong>
+      <span>Não é para exposição em via pública. Consentimento, limites e responsabilidade são seus.</span>
+      <button id="publicNoticeMore" class="notice-link" type="button">Ler aviso completo</button>
     </div>
     <div id="challengeCategoryFilterWrap" style="margin-bottom: 12px; display: flex; align-items: center; gap: 8px;">
       <label for="challengeCategoryFilter" style="font-size: 13px; font-weight: 500; color: var(--muted);">Filtrar:</label>
@@ -133,6 +150,9 @@
       <label style="display:flex;align-items:center;gap:12px;cursor:pointer;font-size:16px;color:var(--white);">
         <input id="cfgTimerActive" type="checkbox" style="width:20px;height:20px;"> Ativar Cronômetro nos Desafios
       </label>
+      <label style="display:flex;align-items:center;gap:12px;cursor:pointer;font-size:16px;color:var(--white);margin-top:12px;">
+        <input id="cfgTimerPublic" type="checkbox" style="width:20px;height:20px;"> Usar cronômetro também em público
+      </label>
       <div style="margin-top: 20px; display:flex; gap: 16px;">
         <div style="flex:1">
           <label>Minutos</label>
@@ -152,14 +172,15 @@
 
 <!-- Next level bar -->
 <div id="nextLevelBar" class="next-level-bar">
-  <div>
-    <button id="btnNextLevel" class="next-level-btn">Próximo nível</button>
-  </div>
+  <button id="btnPrevLevel" class="next-level-btn" type="button">Nível anterior</button>
+  <button id="btnNextLevel" class="next-level-btn" type="button">Próximo nível</button>
 </div>
 
 <input id="hiddenCsvInput" type="file" accept=".csv,.json" style="display:none" />
 <div id="overlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.65);z-index:1000;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)"></div>
 <div id="modal" style="display:none;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:1010"></div>
+<div id="appDialogOverlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.65);z-index:1100;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)"></div>
+<div id="appDialog" style="display:none;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:1110"></div>
 
 <!-- COUNTDOWN overlay -->
 <div id="countdownOverlay">

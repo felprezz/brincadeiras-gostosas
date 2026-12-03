@@ -2,12 +2,14 @@
 
 import { uid, inferCategoryFromText, mapPortugueseGender, STORAGE_KEY } from './utils.js';
 import { DEFAULT_CATEGORIES } from './data.js';
-import { state, saveState, initState } from './state.js';
+import { state, saveState, initState, markBuiltinsDeletedNotIn } from './state.js';
 import { pickRound, initDeckForCategory, initPublicDeck } from './game.js';
 import {
   showScreen, goBack, renderAll, renderResult,
   renderChallenges, openPlayerModal, openChallengeModal,
-  updateCurrentCategoryPill, historyStack, openToysSelectionModal
+  updateCurrentCategoryPill, historyStack, openToysSelectionModal,
+  openHowToPlayModal, openPublicNoticeModal,
+  appAlert, appConfirm, appPrompt
 } from './ui.js';
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -21,6 +23,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const btnPlayFromPlayers = document.getElementById('btnPlayFromPlayers');
   const btnBack = document.getElementById('btnBack');
   const btnNextLevel = document.getElementById('btnNextLevel');
+  const btnPrevLevel = document.getElementById('btnPrevLevel');
   const btnShare = document.getElementById('btnShare');
   const countdownOverlay = document.getElementById('countdownOverlay');
   const countNumber = document.getElementById('countNumber');
@@ -30,13 +33,34 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Elementos do Timer
   const cfgTimerActive = document.getElementById('cfgTimerActive');
+  const cfgTimerPublic = document.getElementById('cfgTimerPublic');
   const cfgTimerMin = document.getElementById('cfgTimerMin');
   const cfgTimerSec = document.getElementById('cfgTimerSec');
   const playTimerContainer = document.getElementById('playTimerContainer');
   const playTimerDisplay = document.getElementById('playTimerDisplay');
-  let currentCountdownInterval = null;
+  const btnTimerStart = document.getElementById('btnTimerStart');
+  const btnTimerPause = document.getElementById('btnTimerPause');
+  const btnTimerReset = document.getElementById('btnTimerReset');
+
+  let timerInterval = null;
+  let timerRemainingMs = 0;
+  let timerEndAt = 0;
+  let timerRunning = false;
+  let audioCtx = null;
 
   const ANIM_MS = 500;
+
+  function updateLevelButtons() {
+    const isFirst = state.currentCategoryIndex <= 0;
+    const isLast = state.currentCategoryIndex >= state.categories.length - 1;
+
+    if (btnPrevLevel) btnPrevLevel.disabled = isFirst;
+    if (state.categories.length <= 1 || isLast) {
+      btnNextLevel.textContent = 'Finalizar';
+    } else {
+      btnNextLevel.textContent = 'Próximo nível';
+    }
+  }
 
   /* ---------- Countdown ---------- */
   function setCountdownActive(on) {
@@ -47,7 +71,9 @@ document.addEventListener('DOMContentLoaded', () => {
   async function startCountdownThenPlay() {
     const active = state.players.filter(p => p.active).length;
     if (active < 2) {
-      alert('É necessário pelo menos 2 jogadores ativos para jogar. Adicione jogadores agora.');
+      await appAlert('É necessário pelo menos 2 jogadores ativos para jogar. Adicione jogadores agora.', {
+        title: 'Jogadores insuficientes'
+      });
       showScreen('players');
       renderAll();
       openPlayerModal();
@@ -71,10 +97,12 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   /* ---------- Entrar na tela de jogo com sorteio automático ---------- */
-  function enterPlayScreenAutoDraw() {
+  async function enterPlayScreenAutoDraw() {
     const active = state.players.filter(p => p.active).length;
     if (active < 2) {
-      alert('É necessário pelo menos 2 jogadores ativos para jogar. Adicione jogadores agora.');
+      await appAlert('É necessário pelo menos 2 jogadores ativos para jogar. Adicione jogadores agora.', {
+        title: 'Jogadores insuficientes'
+      });
       showScreen('players');
       renderAll();
       openPlayerModal();
@@ -83,92 +111,189 @@ document.addEventListener('DOMContentLoaded', () => {
 
     if (state.gameMode === 'public') {
       initPublicDeck();
-      playTimerContainer.style.display = 'none';
     } else {
       state.currentCategoryIndex = 0;
       saveState();
       const cat = state.categories[state.currentCategoryIndex];
       initDeckForCategory(cat);
       updateCurrentCategoryPill();
-      btnNextLevel.textContent = state.categories.length <= 1 ? 'Finalizar' : 'Próximo nível';
+      updateLevelButtons();
     }
 
     showScreen('play');
     resultArea.classList.add('hidden');
-    setTimeout(() => {
+    setTimeout(async () => {
       const r = pickRound();
-      if (!r) { 
-        alert('Restrição: Não foi possível encontrar um desafio compatível com o gênero/orientação dos jogadores ativos.\n\nAdicione novos jogadores com orientações diferentes ou adicione desafios sem restrição de gênero.'); 
+      if (!r) {
+        await appAlert('Não foi possível encontrar um desafio compatível com o gênero/orientação dos jogadores ativos.\n\nAdicione novos jogadores com orientações diferentes ou adicione desafios sem restrição de gênero.', {
+          title: 'Nenhum desafio compatível'
+        });
         goBack();
-        return; 
+        return;
       }
       renderResult(r);
-      startTimerForChallenge();
+      setupTimerForChallenge();
       resultArea.classList.remove('hidden');
     }, 40);
   }
 
   /* ---------- Lógica do Cronômetro de Jogo ---------- */
 
-  function startTimerForChallenge() {
-    // Para qqr timer anterior
-    if (currentCountdownInterval) {
-      clearInterval(currentCountdownInterval);
-      currentCountdownInterval = null;
-    }
+  function timerTotalMs() {
+    const secs = (Number(state.timerMinutes) || 0) * 60 + (Number(state.timerSeconds) || 0);
+    return Math.max(0, secs * 1000);
+  }
 
-    if (state.gameMode === 'public' || !state.timerEnabled) {
+  function formatTimer(ms) {
+    const totalSecs = Math.max(0, Math.ceil(ms / 1000));
+    const m = Math.floor(totalSecs / 60);
+    const s = totalSecs % 60;
+    return String(m).padStart(2, '0') + ':' + String(s).padStart(2, '0');
+  }
+
+  function clearTimerInterval() {
+    if (timerInterval) {
+      clearInterval(timerInterval);
+      timerInterval = null;
+    }
+  }
+
+  function stopGameTimer() {
+    clearTimerInterval();
+    timerRunning = false;
+  }
+
+  function updateTimerButtons() {
+    if (!btnTimerStart || !btnTimerPause) return;
+    const hasTime = timerRemainingMs > 0;
+    btnTimerStart.style.display = timerRunning ? 'none' : 'inline-flex';
+    btnTimerPause.style.display = timerRunning ? 'inline-flex' : 'none';
+    btnTimerStart.textContent = (hasTime && timerRemainingMs < timerTotalMs()) ? 'Continuar' : 'Iniciar';
+    btnTimerStart.disabled = !hasTime;
+  }
+
+  function renderTimer() {
+    const next = formatTimer(timerRemainingMs);
+    if (playTimerDisplay.textContent !== next) {
+      playTimerDisplay.textContent = next;
+    }
+  }
+
+  function setupTimerForChallenge() {
+    stopGameTimer();
+
+    const total = timerTotalMs();
+    const usable = state.timerEnabled && total > 0
+      && (state.gameMode !== 'public' || state.timerInPublic);
+
+    if (!usable) {
       playTimerContainer.style.display = 'none';
       return;
     }
 
     playTimerContainer.style.display = 'block';
-    
-    // Total em segundos
-    let totalSecs = (Number(state.timerMinutes) || 0) * 60 + (Number(state.timerSeconds) || 0);
-    
-    function format(s) {
-      const m = Math.floor(s / 60);
-      const rest = s % 60;
-      return String(m).padStart(2, '0') + ':' + String(rest).padStart(2, '0');
+    timerRemainingMs = total;
+    timerEndAt = 0;
+    renderTimer();
+    updateTimerButtons();
+  }
+
+  function ensureAudioContext() {
+    try {
+      const AudioContext = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContext) return null;
+      if (!audioCtx) audioCtx = new AudioContext();
+      if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      return audioCtx;
+    } catch (e) {
+      return null;
     }
+  }
 
-    playTimerDisplay.textContent = format(totalSecs);
+  function beepTimerEnd() {
+    const ctx = ensureAudioContext();
+    if (!ctx) return;
+    try {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.frequency.setValueAtTime(880, ctx.currentTime);
+      gain.gain.setValueAtTime(0.5, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.6);
+      osc.start();
+      osc.stop(ctx.currentTime + 0.6);
+    } catch (e) {
+      console.warn('Erro ao tocar áudio', e);
+    }
+  }
 
-    currentCountdownInterval = setInterval(() => {
-      if (totalSecs <= 0) {
-        clearInterval(currentCountdownInterval);
-        currentCountdownInterval = null;
-        try {
-          const AudioContext = window.AudioContext || window.webkitAudioContext;
-          if (AudioContext) {
-            const ctx = new AudioContext();
-            const osc = ctx.createOscillator();
-            const gain = ctx.createGain();
-            osc.connect(gain);
-            gain.connect(ctx.destination);
-            osc.frequency.setValueAtTime(800, ctx.currentTime);
-            gain.gain.setValueAtTime(0.5, ctx.currentTime);
-            gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.5);
-            osc.start();
-            osc.stop(ctx.currentTime + 0.5);
-          }
-        } catch(e) { console.warn('Erro ao tocar áudio', e); }
-        return;
-      }
-      totalSecs--;
-      playTimerDisplay.textContent = format(totalSecs);
-    }, 1000);
+  function finishTimer() {
+    stopGameTimer();
+    timerRemainingMs = 0;
+    renderTimer();
+    updateTimerButtons();
+    if (navigator.vibrate) {
+      try { navigator.vibrate([200, 100, 200]); } catch (e) {}
+    }
+    beepTimerEnd();
+  }
+
+  function tickTimer() {
+    const left = Math.max(0, timerEndAt - Date.now());
+    timerRemainingMs = left;
+    renderTimer();
+    if (left <= 0) finishTimer();
+  }
+
+  function startTimer() {
+    if (timerRunning || timerRemainingMs <= 0) return;
+    ensureAudioContext();
+    timerRunning = true;
+    timerEndAt = Date.now() + timerRemainingMs;
+    updateTimerButtons();
+    clearTimerInterval();
+    timerInterval = setInterval(tickTimer, 200);
+    tickTimer();
+  }
+
+  function pauseTimer() {
+    if (!timerRunning) return;
+    timerRemainingMs = Math.max(0, timerEndAt - Date.now());
+    stopGameTimer();
+    renderTimer();
+    updateTimerButtons();
+  }
+
+  function resetTimer() {
+    const total = timerTotalMs();
+    const usable = state.timerEnabled && total > 0
+      && (state.gameMode !== 'public' || state.timerInPublic);
+    if (!usable) return;
+    stopGameTimer();
+    timerRemainingMs = total;
+    timerEndAt = 0;
+    renderTimer();
+    updateTimerButtons();
   }
 
   /* ---------- Event Listeners ---------- */
 
+  function ensurePublicNotice(next) {
+    if (state.publicNoticeAccepted) {
+      next();
+      return;
+    }
+    openPublicNoticeModal(() => {
+      state.publicNoticeAccepted = true;
+      saveState();
+      next();
+    });
+  }
+
   // Navegação
   btnBack.addEventListener('click', () => {
-    if (currentCountdownInterval) {
-      clearInterval(currentCountdownInterval);
-      currentCountdownInterval = null;
-    }
+    stopGameTimer();
     goBack();
   });
   
@@ -188,9 +313,9 @@ document.addEventListener('DOMContentLoaded', () => {
       } else {
         try {
           await navigator.clipboard.writeText(url);
-          alert('Link copiado para a área de transferência!');
+          await appAlert('Link copiado para a área de transferência!', { title: 'Link copiado' });
         } catch (err) {
-          alert('Não foi possível copiar o link.');
+          await appAlert('Não foi possível copiar o link.', { title: 'Falha ao copiar' });
         }
       }
     });
@@ -202,25 +327,60 @@ document.addEventListener('DOMContentLoaded', () => {
     openToysSelectionModal(startCountdownThenPlay);
   });
   btnPlayPublic.addEventListener('click', () => {
-    state.gameMode = 'public';
-    saveState();
-    startCountdownThenPlay();
+    ensurePublicNotice(() => {
+      state.gameMode = 'public';
+      saveState();
+      startCountdownThenPlay();
+    });
   });
   if (btnPlayFromPlayers) {
     btnPlayFromPlayers.addEventListener('click', () => {
-      if (state.gameMode === 'public') startCountdownThenPlay();
+      if (state.gameMode === 'public') ensurePublicNotice(startCountdownThenPlay);
       else openToysSelectionModal(startCountdownThenPlay);
     });
   }
   document.getElementById('btnConfig').addEventListener('click', () => { showScreen('config'); renderAll(); });
+  const btnHowTo = document.getElementById('btnHowTo');
+  if (btnHowTo) btnHowTo.addEventListener('click', openHowToPlayModal);
+
+  // Cronômetro: controles manuais
+  if (btnTimerStart) btnTimerStart.addEventListener('click', startTimer);
+  if (btnTimerPause) btnTimerPause.addEventListener('click', pauseTimer);
+  if (btnTimerReset) btnTimerReset.addEventListener('click', resetTimer);
+
+  // Nível anterior
+  if (btnPrevLevel) {
+    btnPrevLevel.addEventListener('click', () => {
+      stopGameTimer();
+      if (state.currentCategoryIndex <= 0) return;
+
+      state.currentCategoryIndex = state.currentCategoryIndex - 1;
+      const cat = state.categories[state.currentCategoryIndex];
+      initDeckForCategory(cat);
+      updateCurrentCategoryPill();
+      updateLevelButtons();
+
+      resultArea.classList.add('hidden');
+      setTimeout(async () => {
+        const r = pickRound();
+        if (!r) {
+          await appAlert('Não foi possível encontrar um desafio compatível com o gênero/orientação dos jogadores ativos neste nível.', {
+            title: 'Nenhum desafio compatível'
+          });
+          goBack();
+          return;
+        }
+        renderResult(r);
+        setupTimerForChallenge();
+        resultArea.classList.remove('hidden');
+      }, 40);
+    });
+  }
 
   // Próximo nível
   btnNextLevel.addEventListener('click', () => {
+    stopGameTimer();
     if (state.currentCategoryIndex >= state.categories.length - 1) {
-      if (currentCountdownInterval) {
-        clearInterval(currentCountdownInterval);
-        currentCountdownInterval = null;
-      }
       showScreen('home');
       return;
     }
@@ -228,39 +388,38 @@ document.addEventListener('DOMContentLoaded', () => {
     const cat = state.categories[state.currentCategoryIndex];
     initDeckForCategory(cat);
     updateCurrentCategoryPill();
-    if (state.currentCategoryIndex >= state.categories.length - 1) {
-      btnNextLevel.textContent = 'Finalizar';
-    } else {
-      btnNextLevel.textContent = 'Próximo nível';
-    }
+    updateLevelButtons();
     resultArea.classList.add('hidden');
-    setTimeout(() => {
+    setTimeout(async () => {
       const r = pickRound();
-      if (!r) { 
-        alert('Restrição: Não foi possível encontrar um desafio compatível com o gênero/orientação dos jogadores ativos na próxima categoria.');
+      if (!r) {
+        await appAlert('Não foi possível encontrar um desafio compatível com o gênero/orientação dos jogadores ativos na próxima categoria.', {
+          title: 'Nenhum desafio compatível'
+        });
         goBack();
-        return; 
+        return;
       }
       renderResult(r);
-      startTimerForChallenge();
+      setupTimerForChallenge();
       resultArea.classList.remove('hidden');
     }, 40);
   });
 
   // Próximo desafio (dentro da mesma categoria)
   btnAgain.addEventListener('click', async () => {
+    stopGameTimer();
     resultArea.classList.add('hidden');
     await new Promise(res => setTimeout(res, ANIM_MS));
     const r = pickRound();
     if (!r) {
-      alert(state.gameMode === 'public'
+      await appAlert(state.gameMode === 'public'
         ? 'Sem combinação válida. Verifique os jogadores ativos e os desafios disponíveis.'
-        : 'Sem combinação válida na categoria atual');
+        : 'Sem combinação válida na categoria atual.', { title: 'Nenhum desafio compatível' });
       resultArea.classList.remove('hidden');
       return;
     }
     renderResult(r);
-    startTimerForChallenge();
+    setupTimerForChallenge();
     resultArea.classList.remove('hidden');
   });
 
@@ -291,17 +450,20 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Config: Cronômetro Bindings
   cfgTimerActive.checked = state.timerEnabled;
+  if (cfgTimerPublic) cfgTimerPublic.checked = !!state.timerInPublic;
   cfgTimerMin.value = state.timerMinutes;
   cfgTimerSec.value = state.timerSeconds;
 
   function updateTimerSettings() {
     state.timerEnabled = cfgTimerActive.checked;
+    if (cfgTimerPublic) state.timerInPublic = cfgTimerPublic.checked;
     state.timerMinutes = parseInt(cfgTimerMin.value) || 0;
     state.timerSeconds = parseInt(cfgTimerSec.value) || 0;
     saveState();
   }
 
   cfgTimerActive.addEventListener('change', updateTimerSettings);
+  if (cfgTimerPublic) cfgTimerPublic.addEventListener('change', updateTimerSettings);
   cfgTimerMin.addEventListener('input', updateTimerSettings);
   cfgTimerSec.addEventListener('input', updateTimerSettings);
 
@@ -316,24 +478,65 @@ document.addEventListener('DOMContentLoaded', () => {
     URL.revokeObjectURL(url);
   });
 
+  // Desafios: Exportar CSV
+  const exportCsvBtn = document.getElementById('exportCsvBtn');
+  if (exportCsvBtn) {
+    exportCsvBtn.addEventListener('click', () => {
+      const isPublic = state.challengesScope === 'public';
+      const list = isPublic ? state.publicChallenges : state.challenges;
+      const genderLabel = g => g === 'M' ? 'Homem' : g === 'F' ? 'Mulher' : 'Ambos';
+      const escapeCsv = value => {
+        const s = value == null ? '' : String(value);
+        return /[;"\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+      };
+
+      const header = isPublic
+        ? ['Desafio', 'Quem', 'Em quem', 'Peso']
+        : ['Categoria', 'Desafio', 'Quem', 'Em quem', 'Peso'];
+      const rows = list.map(c => {
+        if (isPublic) {
+          return [c.text || '', genderLabel(c.actorGender), genderLabel(c.targetGender), c.weight ?? 2];
+        }
+        return [c.category || '', c.text || '', genderLabel(c.actorGender), genderLabel(c.targetGender), c.weight ?? 2];
+      });
+      const csv = '\uFEFF' + [header, ...rows]
+        .map(row => row.map(escapeCsv).join(';'))
+        .join('\r\n');
+
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = isPublic ? 'desafios_publico.csv' : 'desafios_solo.csv';
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+  }
+
   // Desafios: Importar CSV ou JSON
   document.getElementById('importChallengesBtn').addEventListener('click', () => hiddenCsvInput.click());
-  hiddenCsvInput.addEventListener('change', (ev) => {
+  hiddenCsvInput.addEventListener('change', async (ev) => {
     const f = ev.target.files[0];
     if (!f) return;
     const name = f.name.toLowerCase();
     
     if (name.endsWith('.json')) {
       const reader = new FileReader();
-      reader.onload = e => {
+      reader.onload = async e => {
         try {
           const obj = JSON.parse(e.target.result);
           if (!obj || !Array.isArray(obj.players) || !Array.isArray(obj.challenges)) {
-            alert('JSON inválido: deve conter arrays "players" e "challenges".');
+            await appAlert('O arquivo precisa conter as listas "players" e "challenges".', {
+              title: 'JSON inválido'
+            });
             hiddenCsvInput.value = '';
             return;
           }
-          if (!confirm('Importar o JSON irá SUBSTITUIR o estado atual. Deseja continuar?')) {
+          const confirmed = await appConfirm('Importar o JSON irá SUBSTITUIR o estado atual. Deseja continuar?', {
+            title: 'Importar JSON',
+            confirmText: 'Importar'
+          });
+          if (!confirmed) {
             hiddenCsvInput.value = '';
             return;
           }
@@ -361,10 +564,18 @@ document.addEventListener('DOMContentLoaded', () => {
           state.currentCategoryIndex = 0;
           state.categoryDecks = {};
           state.publicDeck = { w1: [], w2: [] };
-          saveState(); renderAll(); alert('Importação concluída.');
+          state.selectedToys = Array.isArray(obj.selectedToys) ? obj.selectedToys : [];
+          state.deletedBuiltinSolo = Array.isArray(obj.deletedBuiltinSolo) ? obj.deletedBuiltinSolo : [];
+          state.deletedBuiltinPublic = Array.isArray(obj.deletedBuiltinPublic) ? obj.deletedBuiltinPublic : [];
+          state.publicNoticeAccepted = !!obj.publicNoticeAccepted;
+          state.seenHowTo = !!obj.seenHowTo;
+          state.timerInPublic = !!obj.timerInPublic;
+          state.stateVersion = 2;
+          saveState(); renderAll();
+          await appAlert('Os dados foram importados com sucesso.', { title: 'Importação concluída' });
         } catch (err) {
           console.error(err);
-          alert('Erro lendo o arquivo JSON.');
+          await appAlert('Não foi possível ler o arquivo JSON.', { title: 'Erro ao importar' });
         } finally {
           hiddenCsvInput.value = '';
         }
@@ -374,21 +585,25 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     if (!name.endsWith('.csv')) {
-      alert('Selecione um arquivo .csv ou .json');
+      await appAlert('Selecione um arquivo .csv ou .json.', { title: 'Arquivo inválido' });
       hiddenCsvInput.value = '';
       return;
     }
     const reader = new FileReader();
-    reader.onload = e => {
+    reader.onload = async e => {
       try {
         const txt = e.target.result;
         const parsed = parseCsvToChallenges(txt);
         if (!parsed || !parsed.length) {
-          alert('CSV não contém desafios válidos');
+          await appAlert('O CSV não contém desafios válidos.', { title: 'CSV inválido' });
           hiddenCsvInput.value = '';
           return;
         }
-        if (!confirm('Importar o CSV irá SUBSTITUIR todos os desafios atuais deste modo. Deseja continuar?')) {
+        const confirmed = await appConfirm('Importar o CSV irá SUBSTITUIR todos os desafios atuais deste modo. Deseja continuar?', {
+          title: 'Importar CSV',
+          confirmText: 'Importar'
+        });
+        if (!confirmed) {
           hiddenCsvInput.value = '';
           return;
         }
@@ -401,15 +616,18 @@ document.addEventListener('DOMContentLoaded', () => {
             weight: (typeof c.weight !== 'undefined' ? c.weight : 2)
           }));
           state.publicDeck = { w1: [], w2: [] };
+          markBuiltinsDeletedNotIn(state.publicChallenges.map(c => c.text), true);
         } else {
           state.challenges = parsed.map(c => Object.assign({ id: uid('c'), weight: (typeof c.weight !== 'undefined' ? c.weight : 2) }, c));
           state.categoryDecks = {};
+          markBuiltinsDeletedNotIn(state.challenges.map(c => c.text), false);
         }
         state.nextActorIndex = 0;
-        saveState(); renderChallenges(); alert('Importação de desafios concluída.');
+        saveState(); renderChallenges();
+        await appAlert('Os desafios foram importados com sucesso.', { title: 'Importação concluída' });
       } catch (err) {
         console.error(err);
-        alert('Erro lendo o arquivo CSV.');
+        await appAlert('Não foi possível ler o arquivo CSV.', { title: 'Erro ao importar' });
       } finally {
         hiddenCsvInput.value = '';
       }
@@ -418,8 +636,13 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   // Config: Reset
-  document.getElementById('cfg_reset').addEventListener('click', () => {
-    if (!confirm('Resetar as configurações irá restaurar categorias e desafios originais e remover jogadores. Deseja continuar?')) return;
+  document.getElementById('cfg_reset').addEventListener('click', async () => {
+    const confirmed = await appConfirm('Resetar as configurações irá restaurar categorias e desafios originais e remover jogadores. Deseja continuar?', {
+      title: 'Resetar configurações',
+      confirmText: 'Resetar',
+      danger: true
+    });
+    if (!confirmed) return;
     localStorage.removeItem(STORAGE_KEY);
     state.players = [];
     state.categories = DEFAULT_CATEGORIES.slice();
@@ -430,8 +653,17 @@ document.addEventListener('DOMContentLoaded', () => {
     state.categoryDecks = {};
     state.publicDeck = { w1: [], w2: [] };
     state.timerEnabled = false;
+    state.timerInPublic = false;
+    state.stateVersion = 2;
     state.timerMinutes = 1;
     state.timerSeconds = 0;
+    state.selectedToys = [];
+    state.gameMode = 'solo';
+    state.challengesScope = 'solo';
+    state.publicNoticeAccepted = false;
+    state.seenHowTo = false;
+    state.deletedBuiltinSolo = [];
+    state.deletedBuiltinPublic = [];
     
     // Re-inicializa com builtins garantindo state limpo
     saveState();
@@ -439,8 +671,12 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   // Config: Adicionar categoria
-  document.getElementById('addCategoryBtn').addEventListener('click', () => {
-    const name = prompt('Nome da nova categoria:');
+  document.getElementById('addCategoryBtn').addEventListener('click', async () => {
+    const name = await appPrompt('Nome da nova categoria:', {
+      title: 'Nova categoria',
+      placeholder: 'Ex.: Sensorial',
+      confirmText: 'Adicionar'
+    });
     if (name && name.trim()) {
       state.categories.push(name.trim());
       state.categoryDecks = {};
@@ -450,37 +686,113 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   /* ---------- CSV Parser ---------- */
+  function detectCsvSeparator(text) {
+    let inQuotes = false;
+    let semi = 0;
+    let comma = 0;
+
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (c === '"') {
+        if (inQuotes && text[i + 1] === '"') i++;
+        else inQuotes = !inQuotes;
+      } else if (!inQuotes) {
+        if (c === ';') semi++;
+        else if (c === ',') comma++;
+        else if (c === '\n') break;
+      }
+    }
+
+    return semi >= comma ? ';' : ',';
+  }
+
+  function parseCsvRows(text, sep) {
+    const rows = [];
+    let row = [];
+    let field = '';
+    let inQuotes = false;
+
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+
+      if (inQuotes) {
+        if (c === '"') {
+          if (text[i + 1] === '"') {
+            field += '"';
+            i++;
+          } else {
+            inQuotes = false;
+          }
+        } else {
+          field += c;
+        }
+        continue;
+      }
+
+      if (c === '"') {
+        inQuotes = true;
+      } else if (c === sep) {
+        row.push(field);
+        field = '';
+      } else if (c === '\n') {
+        row.push(field);
+        rows.push(row);
+        row = [];
+        field = '';
+      } else if (c !== '\r') {
+        field += c;
+      }
+    }
+
+    if (field.length || row.length) {
+      row.push(field);
+      rows.push(row);
+    }
+
+    return rows;
+  }
+
   function parseCsvToChallenges(text) {
-    const lines = text.replace(/\r/g, '').split('\n').map(l => l.trim()).filter(l => l.length);
-    if (!lines.length) return [];
-    const header = lines[0];
-    const sep = header.includes(';') && (header.split(';').length > header.split(',').length) ? ';' : ',';
-    const cols = header.split(sep).map(c => c.trim());
+    if (!text) return [];
+    const clean = text.replace(/^\uFEFF/, '');
+    const sep = detectCsvSeparator(clean);
+    const rows = parseCsvRows(clean, sep)
+      .filter(row => row.some(cell => cell.trim().length));
+    if (!rows.length) return [];
+
+    const cols = rows[0].map(c => c.trim());
     const idxCategoria = cols.findIndex(c => /categoria/i.test(c));
     const idxDesafio = cols.findIndex(c => /desafio/i.test(c));
     const idxQuem = cols.findIndex(c => /quem/i.test(c));
     const idxEmQuem = cols.findIndex(c => /em quem/i.test(c) || /emquem/i.test(c) || /em\s*quem/i.test(c));
     const idxWeight = cols.findIndex(c => /peso/i.test(c) || /weight/i.test(c));
     if (idxDesafio === -1) return [];
+
     const out = [];
-    for (let i = 1; i < lines.length; i++) {
-      const row = lines[i].split(sep).map(cell => cell.trim());
-      const text = row[idxDesafio] || row[1] || '';
-      if (!text) continue;
+    for (let i = 1; i < rows.length; i++) {
+      const row = rows[i].map(cell => cell.trim());
+      const challengeText = row[idxDesafio] || row[1] || '';
+      if (!challengeText) continue;
       const category = (idxCategoria !== -1 ? (row[idxCategoria] || DEFAULT_CATEGORIES[1]) : DEFAULT_CATEGORIES[1]);
       const who = (idxQuem !== -1 ? (row[idxQuem] || 'Ambos') : (row[2] || 'Ambos'));
       const emquem = (idxEmQuem !== -1 ? (row[idxEmQuem] || 'Ambos') : (row[3] || 'Ambos'));
       const weightRaw = (idxWeight !== -1 ? (row[idxWeight] || '') : '');
       const actorGender = mapPortugueseGender(who);
       const targetGender = mapPortugueseGender(emquem);
-      const weight = weightRaw ? Number(weightRaw) : 2;
-      out.push({ text, category, actorGender, targetGender, allowSelf: false, weight });
+      const parsedWeight = Number(weightRaw);
+      const weight = Number.isFinite(parsedWeight) && parsedWeight > 0 ? parsedWeight : 2;
+      out.push({ text: challengeText, category, actorGender, targetGender, allowSelf: false, weight });
     }
     return out;
   }
 
   /* ---------- Render inicial ---------- */
   renderAll();
+
+  // Onboarding: mostra "Como jogar" só na primeira vez e sem jogadores.
+  if (!state.seenHowTo && state.players.length === 0) {
+    setTimeout(() => openHowToPlayModal(), 500);
+  }
 
   /* ---------- Service Worker Registro ---------- */
   if ('serviceWorker' in navigator) {

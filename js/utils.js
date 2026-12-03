@@ -43,16 +43,40 @@ export function inferCategoryFromText(text) {
 }
 
 /**
- * Unifica artigos antes de {player} para formato neutro do(a), no(a), etc.
+ * Ajusta artigos, contrações e pronomes que acompanham {player} para o
+ * gênero real do alvo. Se o gênero não for conhecido, mantém o formato neutro.
  */
-export function unifyArticlesForPlayerPlaceholders(text) {
+export function unifyArticlesForPlayerPlaceholders(text, gender = 'any') {
   if (!text) return text;
-  text = text.replace(/\b(do|da)\s+\{player\}/gi, 'do(a) {player}');
-  text = text.replace(/\b(no|na)\s+\{player\}/gi, 'no(a) {player}');
-  text = text.replace(/\b(o|a)\s+\{player\}/gi, 'o(a) {player}');
-  text = text.replace(/\b(seu|sua)\s+\{player\}/gi, 'seu(a) {player}');
-  text = text.replace(/\b(seus|suas)\s+\{player\}/gi, 'seus(as) {player}');
-  text = text.replace(/\b(ao|à|aos|às)\s+\{player\}/gi, 'ao(a) {player}');
+
+  if (gender !== 'M' && gender !== 'F') {
+    text = text.replace(/\b(do|da)\s+\{player\}/gi, 'do(a) {player}');
+    text = text.replace(/\b(no|na)\s+\{player\}/gi, 'no(a) {player}');
+    text = text.replace(/\b(o|a)\s+\{player\}/gi, 'o(a) {player}');
+    text = text.replace(/\b(seu|sua)\s+\{player\}/gi, 'seu(a) {player}');
+    text = text.replace(/\b(seus|suas)\s+\{player\}/gi, 'seus(as) {player}');
+    text = text.replace(/\b(ao|à|aos|às)\s+\{player\}/gi, 'ao(a) {player}');
+    return text;
+  }
+
+  const pick = (male, female) => (gender === 'M' ? male : female);
+
+  // Contrações
+  text = text.replace(/\b(?:do\(a\)|da\(o\)|do|da)\s+\{player\}/gi, () => pick('do', 'da') + ' {player}');
+  text = text.replace(/\b(?:no\(a\)|na\(o\)|no|na)\s+\{player\}/gi, () => pick('no', 'na') + ' {player}');
+  text = text.replace(/\b(?:ao\(a\)|ao)\s+\{player\}/gi, () => pick('ao', 'à') + ' {player}');
+  text = text.replace(/\b(?:aos\(as\)|aos)\s+\{player\}/gi, () => pick('aos', 'às') + ' {player}');
+
+  // Artigos e pronomes antes do placeholder
+  text = text.replace(/\b(?:o\(a\)|a\(o\)|\(a\)o|\(a\)|o|a)\s+\{player\}/gi, () => pick('o', 'a') + ' {player}');
+  text = text.replace(/\b(?:um\(a\)|um|uma)\s+\{player\}/gi, () => pick('um', 'uma') + ' {player}');
+  text = text.replace(/\b(?:seu\(a\)|seu|sua)\s+\{player\}/gi, () => pick('seu', 'sua') + ' {player}');
+  text = text.replace(/\b(?:seus\(as\)|seus|suas)\s+\{player\}/gi, () => pick('seus', 'suas') + ' {player}');
+  text = text.replace(/\b(?:ele\(a\)|ela\(e\))/gi, () => pick('ele', 'ela'));
+
+  // Caso específico de pronome antes de verbo, ex.: "enquanto o(a) masturba".
+  text = text.replace(/\bo\(a\)\s+(masturba)\b/gi, (m, verb) => pick('o', 'a') + ' ' + verb);
+
   return text;
 }
 
@@ -61,9 +85,9 @@ export function unifyArticlesForPlayerPlaceholders(text) {
  */
 export function mapPortugueseGender(str) {
   if (!str) return 'any';
-  const s = str.toLowerCase();
-  if (s.includes('homem') || s.includes('mascul')) return 'M';
-  if (s.includes('mulher') || s.includes('femin')) return 'F';
+  const s = str.toLowerCase().trim();
+  if (s === 'm' || s === 'homem' || s.includes('mascul')) return 'M';
+  if (s === 'f' || s === 'mulher' || s.includes('femin')) return 'F';
   return 'any';
 }
 
