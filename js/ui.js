@@ -825,9 +825,6 @@ export function openHowToPlayModal() {
       <h4>Jogadores</h4>
       <p>Adicione pelo menos 2 jogadores em <strong>Configurações → Jogadores</strong>. Gênero e orientação são usados para filtrar os desafios compatíveis.</p>
 
-      <h4>O que é {player}?</h4>
-      <p>Nos desafios, <strong>{player}</strong> é substituído pelo nome do alvo sorteado. Você pode usar esse marcador ao criar seus próprios desafios.</p>
-
       <h4>Modos</h4>
       <ul>
         <li><strong>A sós:</strong> desafios em casa, divididos em categorias que esquentam aos poucos.</li>
@@ -835,7 +832,7 @@ export function openHowToPlayModal() {
       </ul>
 
       <h4>Brinquedos e cronômetro</h4>
-      <p>Antes de jogar a sós, escolha os brinquedos disponíveis. Desafios que precisam de algo que você não tem são filtrados. O cronômetro é opcional e agora pode ser iniciado, pausado e usado também no modo público.</p>
+      <p>Antes de jogar a sós, escolha os brinquedos disponíveis. Desafios que precisam de algo que você não tem são filtrados. O cronômetro pode ser ativado nas configurações, se quiserem.</p>
 
       <h4>Segurança e consentimento</h4>
       <ul>

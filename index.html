@@ -114,9 +114,14 @@
     <div class="section-header">
       <h2 id="challengesScreenTitle">Desafios</h2>
       <div class="section-header-actions">
-        <button id="exportChallengesBtn" class="small" title="Exportar JSON">Exportar JSON</button>
-        <button id="exportCsvBtn" class="small" title="Exportar CSV">Exportar CSV</button>
-        <button id="importChallengesBtn" class="small" title="Importar CSV ou JSON">Importar</button>
+        <div class="menu-wrap" id="ioMenuWrap">
+          <button id="ioMenuBtn" class="small" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="ioMenu">Importar/Exportar ▾</button>
+          <div id="ioMenu" class="menu-popover" role="menu" aria-label="Importar ou exportar desafios" hidden>
+            <button id="exportChallengesBtn" class="menu-item" type="button" role="menuitem">Exportar JSON</button>
+            <button id="exportCsvBtn" class="menu-item" type="button" role="menuitem">Exportar CSV</button>
+            <button id="importChallengesBtn" class="menu-item" type="button" role="menuitem">Importar CSV/JSON</button>
+          </div>
+        </div>
         <button id="addChallengeBtn" class="small">+ Desafio</button>
       </div>
     </div>

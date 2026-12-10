@@ -513,6 +513,40 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
+  // Menu Importar/Exportar
+  const ioMenuWrap = document.getElementById('ioMenuWrap');
+  const ioMenuBtn = document.getElementById('ioMenuBtn');
+  const ioMenu = document.getElementById('ioMenu');
+  function closeIoMenu() {
+    if (!ioMenu) return;
+    ioMenu.classList.remove('open');
+    ioMenu.hidden = true;
+    if (ioMenuBtn) ioMenuBtn.setAttribute('aria-expanded', 'false');
+  }
+  function openIoMenu() {
+    if (!ioMenu) return;
+    ioMenu.classList.add('open');
+    ioMenu.hidden = false;
+    if (ioMenuBtn) ioMenuBtn.setAttribute('aria-expanded', 'true');
+  }
+  if (ioMenuBtn && ioMenu) {
+    ioMenuBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (ioMenu.classList.contains('open')) closeIoMenu();
+      else openIoMenu();
+    });
+    ioMenu.addEventListener('click', (e) => {
+      const btn = e.target.closest('button');
+      if (btn) closeIoMenu();
+    });
+    document.addEventListener('click', (e) => {
+      if (ioMenuWrap && !ioMenuWrap.contains(e.target)) closeIoMenu();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeIoMenu();
+    });
+  }
+
   // Desafios: Importar CSV ou JSON
   document.getElementById('importChallengesBtn').addEventListener('click', () => hiddenCsvInput.click());
   hiddenCsvInput.addEventListener('change', async (ev) => {
