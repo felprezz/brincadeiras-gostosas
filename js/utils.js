@@ -55,6 +55,7 @@ export function unifyArticlesForPlayerPlaceholders(text, gender = 'any') {
     text = text.replace(/\b(o|a)\s+\{player\}/gi, 'o(a) {player}');
     text = text.replace(/\b(seu|sua)\s+\{player\}/gi, 'seu(a) {player}');
     text = text.replace(/\b(seus|suas)\s+\{player\}/gi, 'seus(as) {player}');
+    text = text.replace(/\b(?:dele\/dela|dela\/dele|dele\(a\)|dela\(e\)|dele|dela)\b/gi, 'dele(a)');
     text = text.replace(/\b(ao|à|aos|às)\s+\{player\}/gi, 'ao(a) {player}');
     return text;
   }
@@ -72,6 +73,7 @@ export function unifyArticlesForPlayerPlaceholders(text, gender = 'any') {
   text = text.replace(/\b(?:um\(a\)|um|uma)\s+\{player\}/gi, () => pick('um', 'uma') + ' {player}');
   text = text.replace(/\b(?:seu\(a\)|seu|sua)\s+\{player\}/gi, () => pick('seu', 'sua') + ' {player}');
   text = text.replace(/\b(?:seus\(as\)|seus|suas)\s+\{player\}/gi, () => pick('seus', 'suas') + ' {player}');
+  text = text.replace(/\b(?:dele\/dela|dela\/dele|dele\(a\)|dela\(e\)|dele|dela)\b/gi, () => pick('dele', 'dela'));
   text = text.replace(/\b(?:ele\(a\)|ela\(e\))/gi, () => pick('ele', 'ela'));
 
   // Caso específico de pronome antes de verbo, ex.: "enquanto o(a) masturba".
