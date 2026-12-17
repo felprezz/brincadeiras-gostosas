@@ -34,6 +34,29 @@ export function saveState() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
 }
 
+function normalizeChallengeShape(c, withCategory) {
+  const text = c.text || '';
+  const participantCount = Number(c.participantCount) === 3 || text.includes('{player2}') ? 3 : 2;
+  const out = Object.assign({}, c, {
+    text,
+    actorGender: c.actorGender || 'any',
+    targetGender: c.targetGender || 'any',
+    weight: (typeof c.weight !== 'undefined' ? c.weight : 2),
+    participantCount
+  });
+  if (participantCount === 3) {
+    out.target2Gender = c.target2Gender || 'any';
+  } else {
+    delete out.target2Gender;
+  }
+  if (withCategory) {
+    out.category = c.category || inferCategoryFromText(text) || DEFAULT_CATEGORIES[1];
+    out.allowSelf = !!c.allowSelf;
+    out.toys = Array.isArray(c.toys) ? c.toys : [];
+  }
+  return out;
+}
+
 function mergeChallenges(existingList, builtins, withCategory, deletedTexts = []) {
   if (!Array.isArray(existingList)) existingList = [];
 
@@ -51,11 +74,13 @@ function mergeChallenges(existingList, builtins, withCategory, deletedTexts = []
         if (withCategory) {
           const inferred = inferCategoryFromText(c.text);
           const category = c.category || inferred || DEFAULT_CATEGORIES[1];
-          return Object.assign({ id: uid('c'), allowSelf: !!c.allowSelf }, c, { category, weight });
+          return normalizeChallengeShape(Object.assign({ id: uid('c'), allowSelf: !!c.allowSelf }, c, { category, weight }), true);
         }
-        return Object.assign({ id: uid('pc') }, c, { weight });
+        return normalizeChallengeShape(Object.assign({ id: uid('pc') }, c, { weight }), false);
       });
   }
+
+  existingList = existingList.map(c => normalizeChallengeShape(c, withCategory));
 
   const mapTextToIndex = new Map();
   existingList.forEach((c, i) => mapTextToIndex.set((c.text || '').trim(), i));
@@ -72,6 +97,10 @@ function mergeChallenges(existingList, builtins, withCategory, deletedTexts = []
       if (!exist.actorGender) exist.actorGender = b.actorGender || 'any';
       if (!exist.targetGender) exist.targetGender = b.targetGender || 'any';
       if (typeof exist.weight === 'undefined') exist.weight = (typeof b.weight !== 'undefined') ? b.weight : 2;
+      if (typeof exist.participantCount === 'undefined') {
+        exist.participantCount = Number(b.participantCount) === 3 || String(exist.text || '').includes('{player2}') ? 3 : 2;
+      }
+      if (exist.participantCount === 3 && !exist.target2Gender) exist.target2Gender = b.target2Gender || 'any';
       if (withCategory && (!exist.category || !exist.category.length)) {
         exist.category = inferCategoryFromText(exist.text) || (b.category || DEFAULT_CATEGORIES[1]);
       }
@@ -80,9 +109,9 @@ function mergeChallenges(existingList, builtins, withCategory, deletedTexts = []
       if (withCategory) {
         const inferred = inferCategoryFromText(b.text);
         const category = b.category || inferred || DEFAULT_CATEGORIES[1];
-        existingList.push(Object.assign({ id: uid('c'), allowSelf: false }, b, { category, weight }));
+        existingList.push(normalizeChallengeShape(Object.assign({ id: uid('c'), allowSelf: false }, b, { category, weight }), true));
       } else {
-        existingList.push(Object.assign({ id: uid('pc') }, b, { weight }));
+        existingList.push(normalizeChallengeShape(Object.assign({ id: uid('pc') }, b, { weight }), false));
       }
     }
   });
@@ -115,6 +144,17 @@ export function markBuiltinsDeletedNotIn(texts, isPublic = false) {
   builtins.forEach(b => {
     const t = (b.text || '').trim();
     if (t && !present.has(t) && !arr.includes(t)) arr.push(t);
+  });
+}
+
+function dedupeByText(list) {
+  const seen = new Set();
+  return (Array.isArray(list) ? list : []).filter(item => {
+    const key = (item?.text || '').trim().toLowerCase();
+    if (!key) return true;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
   });
 }
 
@@ -167,12 +207,23 @@ export function initState() {
     }
   }
 
+  // Garante que todos os participantes cadastrados estejam ativos (sem alternância ativo/inativo)
+  state.players = (Array.isArray(state.players) ? state.players : []).map(p => ({ ...p, active: true }));
+
   // Garante que as categorias existam
   if (!state.categories || !state.categories.length) {
     state.categories = DEFAULT_CATEGORIES.slice();
   }
 
-  state.challenges = mergeChallenges(state.challenges, BUILTIN_CHALLENGES, true, state.deletedBuiltinSolo);
-  state.publicChallenges = mergeChallenges(state.publicChallenges, BUILTIN_PUBLIC_CHALLENGES, false, state.deletedBuiltinPublic);
+  // Migração pontual: textos antigos corrigidos/removidos (evita duplicatas).
+  const LEGACY_SOLO_TEXTS = new Set([
+    'Fique em pé se masturbando enquanto {player} lambe seus testículos ajoelhada',
+    'Aperte o pescoço da {player} para beija-la',
+    'Faça sexo oral na(o) {player}'
+  ].map(t => t.trim().toLowerCase()));
+  state.challenges = (state.challenges || []).filter(c => !LEGACY_SOLO_TEXTS.has((c.text || '').trim().toLowerCase()));
+
+  state.challenges = dedupeByText(mergeChallenges(state.challenges, BUILTIN_CHALLENGES, true, state.deletedBuiltinSolo));
+  state.publicChallenges = dedupeByText(mergeChallenges(state.publicChallenges, BUILTIN_PUBLIC_CHALLENGES, false, state.deletedBuiltinPublic));
   saveState();
 }

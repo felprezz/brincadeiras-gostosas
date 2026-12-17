@@ -6,7 +6,7 @@ import { state, saveState, initState, markBuiltinsDeletedNotIn } from './state.j
 import { pickRound, initDeckForCategory, initPublicDeck } from './game.js';
 import {
   showScreen, goBack, renderAll, renderResult,
-  renderChallenges, openPlayerModal, openChallengeModal,
+  renderChallenges, renderPlayers, openChallengeModal,
   updateCurrentCategoryPill, historyStack, openToysSelectionModal,
   openHowToPlayModal, openPublicNoticeModal,
   appAlert, appConfirm, appPrompt
@@ -20,7 +20,10 @@ document.addEventListener('DOMContentLoaded', () => {
   /* ---------- Referências DOM ---------- */
   const btnPlaySolo = document.getElementById('btnPlaySolo');
   const btnPlayPublic = document.getElementById('btnPlayPublic');
-  const btnPlayFromPlayers = document.getElementById('btnPlayFromPlayers');
+  const homeAddPlayerForm = document.getElementById('homeAddPlayerForm');
+  const homePlayerName = document.getElementById('homePlayerName');
+  const homePlayerGender = document.getElementById('homePlayerGender');
+  const homePlayerOrientation = document.getElementById('homePlayerOrientation');
   const btnBack = document.getElementById('btnBack');
   const btnNextLevel = document.getElementById('btnNextLevel');
   const btnPrevLevel = document.getElementById('btnPrevLevel');
@@ -68,17 +71,20 @@ document.addEventListener('DOMContentLoaded', () => {
     else document.documentElement.classList.remove('countdown-active');
   }
 
-  async function startCountdownThenPlay() {
+  async function requireEnoughPlayers() {
     const active = state.players.filter(p => p.active).length;
-    if (active < 2) {
-      await appAlert('É necessário pelo menos 2 jogadores ativos para jogar. Adicione jogadores agora.', {
-        title: 'Jogadores insuficientes'
-      });
-      showScreen('players');
-      renderAll();
-      openPlayerModal();
-      return;
-    }
+    if (active >= 2) return true;
+    await appAlert('É necessário pelo menos 2 participantes para jogar. Adicione participantes na tela inicial.', {
+      title: 'Participantes insuficientes'
+    });
+    showScreen('home');
+    renderAll();
+    if (homePlayerName) homePlayerName.focus();
+    return false;
+  }
+
+  async function startCountdownThenPlay() {
+    if (!(await requireEnoughPlayers())) return;
 
     setCountdownActive(true);
     countdownOverlay.style.display = 'flex';
@@ -98,16 +104,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   /* ---------- Entrar na tela de jogo com sorteio automático ---------- */
   async function enterPlayScreenAutoDraw() {
-    const active = state.players.filter(p => p.active).length;
-    if (active < 2) {
-      await appAlert('É necessário pelo menos 2 jogadores ativos para jogar. Adicione jogadores agora.', {
-        title: 'Jogadores insuficientes'
-      });
-      showScreen('players');
-      renderAll();
-      openPlayerModal();
-      return;
-    }
+    if (!(await requireEnoughPlayers())) return;
 
     if (state.gameMode === 'public') {
       initPublicDeck();
@@ -333,10 +330,35 @@ document.addEventListener('DOMContentLoaded', () => {
       startCountdownThenPlay();
     });
   });
-  if (btnPlayFromPlayers) {
-    btnPlayFromPlayers.addEventListener('click', () => {
-      if (state.gameMode === 'public') ensurePublicNotice(startCountdownThenPlay);
-      else openToysSelectionModal(startCountdownThenPlay);
+
+  if (homeAddPlayerForm) {
+    homeAddPlayerForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const name = (homePlayerName?.value || '').trim();
+      const gender = homePlayerGender?.value || '';
+      const orientation = homePlayerOrientation?.value || '';
+
+      if (!name) {
+        await appAlert('Informe um nome para o jogador.', { title: 'Nome obrigatório' });
+        homePlayerName?.focus();
+        return;
+      }
+      if (!gender) {
+        await appAlert('Selecione o gênero do jogador.', { title: 'Gênero obrigatório' });
+        homePlayerGender?.focus();
+        return;
+      }
+      if (!orientation) {
+        await appAlert('Selecione a orientação do jogador.', { title: 'Orientação obrigatória' });
+        homePlayerOrientation?.focus();
+        return;
+      }
+
+      state.players.push({ id: uid('p'), name, gender, orientation, active: true });
+      saveState();
+      homeAddPlayerForm.reset();
+      renderPlayers();
+      homePlayerName?.focus();
     });
   }
   document.getElementById('btnConfig').addEventListener('click', () => { showScreen('config'); renderAll(); });
@@ -424,7 +446,6 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 
   // Config: Menus
-  document.getElementById('cfg_players').addEventListener('click', () => showScreen('players'));
   document.getElementById('cfg_challenges_solo').addEventListener('click', () => {
     state.challengesScope = 'solo';
     saveState();
@@ -438,12 +459,25 @@ document.addEventListener('DOMContentLoaded', () => {
     showScreen('challenges');
   });
   document.getElementById('cfg_timer').addEventListener('click', () => showScreen('timerSettings'));
-  document.getElementById('addPlayerBtn').addEventListener('click', () => openPlayerModal());
   document.getElementById('addChallengeBtn').addEventListener('click', () => openChallengeModal());
 
   const challengeCategoryFilter = document.getElementById('challengeCategoryFilter');
   if (challengeCategoryFilter) {
     challengeCategoryFilter.addEventListener('change', () => {
+      renderChallenges();
+    });
+  }
+
+  const challengePeopleFilter = document.getElementById('challengePeopleFilter');
+  if (challengePeopleFilter) {
+    challengePeopleFilter.addEventListener('change', () => {
+      renderChallenges();
+    });
+  }
+
+  const challengeSearchInput = document.getElementById('challengeSearchInput');
+  if (challengeSearchInput) {
+    challengeSearchInput.addEventListener('input', () => {
       renderChallenges();
     });
   }
@@ -491,13 +525,15 @@ document.addEventListener('DOMContentLoaded', () => {
       };
 
       const header = isPublic
-        ? ['Desafio', 'Quem', 'Em quem', 'Peso']
-        : ['Categoria', 'Desafio', 'Quem', 'Em quem', 'Peso'];
+        ? ['Desafio', 'Quem', 'Em quem', '2a pessoa', 'Pessoas', 'Peso']
+        : ['Categoria', 'Desafio', 'Quem', 'Em quem', '2a pessoa', 'Pessoas', 'Peso'];
       const rows = list.map(c => {
+        const participantCount = Number(c.participantCount) === 3 || String(c.text || '').includes('{player2}') ? 3 : 2;
+        const t2 = participantCount === 3 ? genderLabel(c.target2Gender) : '';
         if (isPublic) {
-          return [c.text || '', genderLabel(c.actorGender), genderLabel(c.targetGender), c.weight ?? 2];
+          return [c.text || '', genderLabel(c.actorGender), genderLabel(c.targetGender), t2, participantCount, c.weight ?? 2];
         }
-        return [c.category || '', c.text || '', genderLabel(c.actorGender), genderLabel(c.targetGender), c.weight ?? 2];
+        return [c.category || '', c.text || '', genderLabel(c.actorGender), genderLabel(c.targetGender), t2, participantCount, c.weight ?? 2];
       });
       const csv = '\uFEFF' + [header, ...rows]
         .map(row => row.map(escapeCsv).join(';'))
@@ -579,18 +615,28 @@ document.addEventListener('DOMContentLoaded', () => {
             gender: p.gender || 'M', orientation: p.orientation || 'hetero',
             active: (typeof p.active !== 'undefined' ? p.active : true)
           }, p));
-          state.challenges = obj.challenges.map(c => Object.assign({
-            id: c.id || uid('c'), text: c.text || c.desafio || 'Desafio',
-            category: c.category || DEFAULT_CATEGORIES[1],
-            actorGender: c.actorGender || 'any', targetGender: c.targetGender || 'any',
-            allowSelf: !!c.allowSelf, weight: (typeof c.weight !== 'undefined' ? c.weight : 2)
-          }, c));
-          if (Array.isArray(obj.publicChallenges)) {
-            state.publicChallenges = obj.publicChallenges.map(c => Object.assign({
-              id: c.id || uid('pc'), text: c.text || c.desafio || 'Desafio',
+          state.challenges = obj.challenges.map(c => {
+            const text = c.text || c.desafio || 'Desafio';
+            const participantCount = Number(c.participantCount) === 3 || String(text).includes('{player2}') ? 3 : 2;
+            return Object.assign({
+              id: c.id || uid('c'), text,
+              category: c.category || DEFAULT_CATEGORIES[1],
               actorGender: c.actorGender || 'any', targetGender: c.targetGender || 'any',
-              weight: (typeof c.weight !== 'undefined' ? c.weight : 2)
-            }, c));
+              allowSelf: !!c.allowSelf, weight: (typeof c.weight !== 'undefined' ? c.weight : 2),
+              participantCount
+            }, c, participantCount === 3 ? { target2Gender: c.target2Gender || 'any', participantCount } : { participantCount });
+          });
+          if (Array.isArray(obj.publicChallenges)) {
+            state.publicChallenges = obj.publicChallenges.map(c => {
+              const text = c.text || c.desafio || 'Desafio';
+              const participantCount = Number(c.participantCount) === 3 || String(text).includes('{player2}') ? 3 : 2;
+              return Object.assign({
+                id: c.id || uid('pc'), text,
+                actorGender: c.actorGender || 'any', targetGender: c.targetGender || 'any',
+                weight: (typeof c.weight !== 'undefined' ? c.weight : 2),
+                participantCount
+              }, c, participantCount === 3 ? { target2Gender: c.target2Gender || 'any', participantCount } : { participantCount });
+            });
           }
           state.categories = Array.isArray(obj.categories) && obj.categories.length
             ? obj.categories : DEFAULT_CATEGORIES.slice();
@@ -647,12 +693,19 @@ document.addEventListener('DOMContentLoaded', () => {
             text: c.text,
             actorGender: c.actorGender,
             targetGender: c.targetGender,
+            target2Gender: c.target2Gender || 'any',
+            participantCount: c.participantCount || 2,
             weight: (typeof c.weight !== 'undefined' ? c.weight : 2)
           }));
           state.publicDeck = { w1: [], w2: [] };
           markBuiltinsDeletedNotIn(state.publicChallenges.map(c => c.text), true);
         } else {
-          state.challenges = parsed.map(c => Object.assign({ id: uid('c'), weight: (typeof c.weight !== 'undefined' ? c.weight : 2) }, c));
+          state.challenges = parsed.map(c => Object.assign({
+            id: uid('c'),
+            weight: (typeof c.weight !== 'undefined' ? c.weight : 2),
+            participantCount: c.participantCount || 2,
+            target2Gender: c.target2Gender || 'any'
+          }, c));
           state.categoryDecks = {};
           markBuiltinsDeletedNotIn(state.challenges.map(c => c.text), false);
         }
@@ -799,7 +852,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const idxDesafio = cols.findIndex(c => /desafio/i.test(c));
     const idxQuem = cols.findIndex(c => /quem/i.test(c));
     const idxEmQuem = cols.findIndex(c => /em quem/i.test(c) || /emquem/i.test(c) || /em\s*quem/i.test(c));
+    const idxEmQuem2 = cols.findIndex(c => /2.*(pessoa|alvo)|em quem 2|emquem2|alvo 2/i.test(c));
     const idxWeight = cols.findIndex(c => /peso/i.test(c) || /weight/i.test(c));
+    const idxParticipants = cols.findIndex(c => /pessoas|participantes|participant/i.test(c));
     if (idxDesafio === -1) return [];
 
     const out = [];
@@ -810,12 +865,18 @@ document.addEventListener('DOMContentLoaded', () => {
       const category = (idxCategoria !== -1 ? (row[idxCategoria] || DEFAULT_CATEGORIES[1]) : DEFAULT_CATEGORIES[1]);
       const who = (idxQuem !== -1 ? (row[idxQuem] || 'Ambos') : (row[2] || 'Ambos'));
       const emquem = (idxEmQuem !== -1 ? (row[idxEmQuem] || 'Ambos') : (row[3] || 'Ambos'));
+      const emquem2 = (idxEmQuem2 !== -1 ? (row[idxEmQuem2] || 'Ambos') : 'Ambos');
       const weightRaw = (idxWeight !== -1 ? (row[idxWeight] || '') : '');
+      const partRaw = (idxParticipants !== -1 ? (row[idxParticipants] || '') : '');
       const actorGender = mapPortugueseGender(who);
       const targetGender = mapPortugueseGender(emquem);
+      const target2Gender = mapPortugueseGender(emquem2);
       const parsedWeight = Number(weightRaw);
       const weight = Number.isFinite(parsedWeight) && parsedWeight > 0 ? parsedWeight : 2;
-      out.push({ text: challengeText, category, actorGender, targetGender, allowSelf: false, weight });
+      const participantCount = Number(partRaw) === 3 || String(challengeText).includes('{player2}') ? 3 : 2;
+      const item = { text: challengeText, category, actorGender, targetGender, allowSelf: false, weight, participantCount };
+      if (participantCount === 3) item.target2Gender = target2Gender || 'any';
+      out.push(item);
     }
     return out;
   }
@@ -823,9 +884,20 @@ document.addEventListener('DOMContentLoaded', () => {
   /* ---------- Render inicial ---------- */
   renderAll();
 
-  // Onboarding: mostra "Como jogar" só na primeira vez e sem jogadores.
+  /* ---------- Splash inicial com fade-out ---------- */
+  const splashScreen = document.getElementById('splashScreen');
+  if (splashScreen) {
+    setTimeout(() => {
+      splashScreen.classList.add('fade-out');
+      setTimeout(() => {
+        splashScreen.style.display = 'none';
+      }, 550);
+    }, 1100);
+  }
+
+  // Onboarding: mostra "Como jogar" só na primeira vez e sem participantes (após o splash).
   if (!state.seenHowTo && state.players.length === 0) {
-    setTimeout(() => openHowToPlayModal(), 500);
+    setTimeout(() => openHowToPlayModal(), 1750);
   }
 
   /* ---------- Service Worker Registro ---------- */

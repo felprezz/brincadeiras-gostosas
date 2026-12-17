@@ -164,9 +164,9 @@ html, body {
 #screenHome.active {
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  align-items: center;
-  gap: 32px;
+  justify-content: flex-start;
+  align-items: stretch;
+  gap: 0;
   height: 100%;
   padding-bottom: 0;
 }
@@ -471,6 +471,40 @@ html, body {
   outline: none;
 }
 
+/* ---------- Challenge filters ---------- */
+.challenge-filters {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+.challenge-search {
+  width: 100%;
+  box-sizing: border-box;
+}
+.challenge-filter-row {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.challenge-category-filter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 180px;
+}
+.challenge-category-filter label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.challenge-category-filter select {
+  flex: 1;
+  min-width: 0;
+}
+
 /* ---------- Muted ---------- */
 .muted { color: var(--muted); font-size: 13px; }
 
@@ -611,6 +645,42 @@ footer {
 .players-container { display: flex; flex-direction: column; gap: 12px; }
 .players-list-wrap { flex: 1; min-height: 80px; }
 .btn-play-duplicate { min-width: 240px; padding: 16px 32px; border-radius: var(--radius-pill); font-size: 16px; }
+
+/* ---------- Category progress (in-game) ---------- */
+.play-category-progress {
+  width: min(320px, calc(100vw - 48px));
+  margin: 10px auto 0;
+}
+.play-category-progress-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 11px;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+.category-progress-status { font-weight: 500; }
+.category-progress-status.ok { color: #7fd3a1; }
+.category-progress-status.warn { color: #e8c96a; }
+.category-progress-status.bad { color: #f0a0a0; }
+.category-progress-status.muted { color: var(--muted); }
+.category-progress-track {
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255,255,255,0.08);
+  overflow: hidden;
+  border: 1px solid rgba(255,255,255,0.04);
+}
+.category-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 180ms ease;
+  min-width: 0;
+}
+.category-progress-fill.warn { filter: saturate(0.8) brightness(0.95); }
+.category-progress-fill.bad { filter: saturate(0.7) brightness(0.9); }
+.category-progress-fill.muted { background: rgba(255,255,255,0.2) !important; }
 
 /* ---------- Fade ---------- */
 .fade { transition: opacity var(--transition-slow); opacity: 1; }
@@ -884,6 +954,266 @@ footer {
   border-radius: var(--radius-pill); font-size: 11px; margin-left: 8px; color: var(--muted);
 }
 
+/* ---------- Splash inicial ---------- */
+.splash-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  background: var(--bg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  opacity: 1;
+  transition: opacity 0.55s ease;
+}
+
+.splash-screen.fade-out {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.splash-title {
+  margin: 0;
+  font-size: 38px;
+  animation: splashIn 0.5s ease;
+}
+
+@keyframes splashIn {
+  from { opacity: 0; transform: scale(0.95); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+/* ---------- Home (Configuração de participantes) ---------- */
+.home-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 0 10px;
+  flex-shrink: 0;
+}
+
+.home-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.icon-circle-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: var(--white);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: var(--transition);
+  padding: 0;
+}
+
+.icon-circle-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+  transform: scale(1.05);
+}
+
+.home-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 2px;
+  padding-bottom: 14px;
+}
+
+.home-header {
+  margin-bottom: 14px;
+}
+
+.home-badge {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--primary-dim);
+  border: 1px solid rgba(201, 184, 232, 0.25);
+  color: var(--primary);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  margin-bottom: 8px;
+}
+
+.home-heading {
+  margin: 0;
+  font-size: 26px;
+  line-height: 1.15;
+  color: var(--white);
+  letter-spacing: 0.01em;
+}
+
+.home-subtitle {
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.4;
+}
+
+.home-add-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.home-field {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex: 1;
+  min-width: 0;
+}
+
+.home-field label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.home-field input,
+.home-field select {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--white);
+  font-family: inherit;
+  font-size: 14px;
+}
+
+.home-field input:focus,
+.home-field select:focus {
+  outline: none;
+  border-color: var(--primary);
+}
+
+.home-form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.btn-add-player {
+  align-self: flex-start;
+  background: var(--primary);
+  color: #111114;
+  border: none;
+  border-radius: var(--radius-sm);
+  padding: 10px 16px;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.btn-add-player:hover {
+  background: var(--primary-strong);
+  transform: translateY(-1px);
+}
+
+.home-players-section {
+  display: flex;
+  flex-direction: column;
+}
+
+.home-section-header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.home-section-header h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--white);
+}
+
+.home-players-hint {
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.home-players-list {
+  min-height: 0;
+}
+
+.home-empty-players {
+  background: var(--card);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-md);
+  padding: 18px 14px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
+  margin-top: 6px;
+}
+
+.card.player-inactive {
+  opacity: 0.55;
+}
+
+.home-play-footer {
+  flex-shrink: 0;
+  padding: 12px 0 8px;
+  border-top: 1px solid var(--border-light);
+  background: var(--bg);
+}
+
+.home-play-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.home-play-btn {
+  min-width: 0 !important;
+  width: 100%;
+  padding: 14px 12px !important;
+  font-size: 14px !important;
+  text-align: center;
+}
+
+.home-ready-banner {
+  margin-top: 8px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px dashed var(--border);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+.home-ready-banner.ready {
+  border-color: rgba(127, 211, 161, 0.35);
+  background: rgba(127, 211, 161, 0.1);
+  color: #9be0b7;
+}
+
 /* ========================================
    Responsivo
    ======================================== */
@@ -891,6 +1221,9 @@ footer {
 @media (max-width: 420px) {
   .app { padding: 12px 14px 0; }
   .title { font-size: 30px; margin-top: 50px; }
+  .home-heading { font-size: 22px; }
+  .home-form-row { grid-template-columns: 1fr; }
+  .home-play-actions { grid-template-columns: 1fr; gap: 8px; }
   .btn { min-width: 200px; font-size: 15px; padding: 14px 24px; }
   .result-card { padding: 28px 16px; }
   .result-actor { font-size: 22px; }
@@ -921,11 +1254,14 @@ footer {
     max-height: none;
     overflow: visible;
   }
-  #screenPlayers.active, 
+  #screenHome.active,
   #screenChallenges.active, 
   #screenCategories.active, 
   #screenTimerSettings.active,
   #screenConfig.active {
+    overflow-y: visible;
+  }
+  .home-scroll {
     overflow-y: visible;
   }
   .challenges-grid { grid-template-columns: 1fr 1fr; }

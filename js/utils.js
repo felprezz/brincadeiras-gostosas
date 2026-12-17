@@ -43,41 +43,56 @@ export function inferCategoryFromText(text) {
 }
 
 /**
- * Ajusta artigos, contrações e pronomes que acompanham {player} para o
+ * Ajusta artigos, contrações e pronomes que acompanham {player}/{player2} para o
  * gênero real do alvo. Se o gênero não for conhecido, mantém o formato neutro.
  */
-export function unifyArticlesForPlayerPlaceholders(text, gender = 'any') {
+export function unifyArticlesForPlayerPlaceholders(text, gender = 'any', gender2 = 'any') {
   if (!text) return text;
 
-  if (gender !== 'M' && gender !== 'F') {
-    text = text.replace(/\b(do|da)\s+\{player\}/gi, 'do(a) {player}');
-    text = text.replace(/\b(no|na)\s+\{player\}/gi, 'no(a) {player}');
-    text = text.replace(/\b(o|a)\s+\{player\}/gi, 'o(a) {player}');
-    text = text.replace(/\b(seu|sua)\s+\{player\}/gi, 'seu(a) {player}');
-    text = text.replace(/\b(seus|suas)\s+\{player\}/gi, 'seus(as) {player}');
-    text = text.replace(/\b(?:dele\/dela|dela\/dele|dele\(a\)|dela\(e\)|dele|dela)\b/gi, 'dele(a)');
-    text = text.replace(/\b(ao|à|aos|às)\s+\{player\}/gi, 'ao(a) {player}');
-    return text;
+  const applyFor = (input, token, g) => {
+    let out = input;
+    const t = token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+    if (g !== 'M' && g !== 'F') {
+      out = out.replace(new RegExp(`\\b(do|da)\\s+${t}`, 'gi'), `do(a) ${token}`);
+      out = out.replace(new RegExp(`\\b(no|na)\\s+${t}`, 'gi'), `no(a) ${token}`);
+      out = out.replace(new RegExp(`\\b(o|a)\\s+${t}`, 'gi'), `o(a) ${token}`);
+      out = out.replace(new RegExp(`\\b(um|uma)\\s+${t}`, 'gi'), `um(a) ${token}`);
+      out = out.replace(new RegExp(`\\b(seu|sua)\\s+${t}`, 'gi'), `seu(a) ${token}`);
+      out = out.replace(new RegExp(`\\b(seus|suas)\\s+${t}`, 'gi'), `seus(as) ${token}`);
+      out = out.replace(new RegExp(`\\b(ao|à|aos|às)\\s+${t}`, 'gi'), `ao(a) ${token}`);
+      return out;
+    }
+
+    const pick = (male, female) => (g === 'M' ? male : female);
+    out = out.replace(new RegExp(`\\b(?:do\\(a\\)|da\\(o\\)|do|da)\\s+${t}`, 'gi'), () => pick('do', 'da') + ' ' + token);
+    out = out.replace(new RegExp(`\\b(?:no\\(a\\)|na\\(o\\)|no|na)\\s+${t}`, 'gi'), () => pick('no', 'na') + ' ' + token);
+    out = out.replace(new RegExp(`\\b(?:ao\\(a\\)|ao)\\s+${t}`, 'gi'), () => pick('ao', 'à') + ' ' + token);
+    out = out.replace(new RegExp(`\\b(?:aos\\(as\\)|aos)\\s+${t}`, 'gi'), () => pick('aos', 'às') + ' ' + token);
+    out = out.replace(new RegExp(`\\b(?:o\\(a\\)|a\\(o\\)|\\(a\\)o|\\(a\\)|o|a)\\s+${t}`, 'gi'), () => pick('o', 'a') + ' ' + token);
+    out = out.replace(new RegExp(`\\b(?:um\\(a\\)|um|uma)\\s+${t}`, 'gi'), () => pick('um', 'uma') + ' ' + token);
+    out = out.replace(new RegExp(`\\b(?:seu\\(a\\)|seu|sua)\\s+${t}`, 'gi'), () => pick('seu', 'sua') + ' ' + token);
+    out = out.replace(new RegExp(`\\b(?:seus\\(as\\)|seus|suas)\\s+${t}`, 'gi'), () => pick('seus', 'suas') + ' ' + token);
+    return out;
+  };
+
+  // {player2} primeiro para não conflitar com {player}
+  text = applyFor(text, '{player2}', gender2);
+  text = applyFor(text, '{player}', gender);
+
+  // Pronomes soltos (dele/dela/ele/ela) - só quando há um único alvo, para não errar em 3 pessoas.
+  const hasPlayer2 = text.includes('{player2}');
+  if (!hasPlayer2) {
+    if (gender !== 'M' && gender !== 'F') {
+      text = text.replace(/\b(?:dele\/dela|dela\/dele|dele\(a\)|dela\(e\)|dele|dela)\b/gi, 'dele(a)');
+      text = text.replace(/\b(?:ele\(a\)|ela\(e\)|ele|ela)\b/gi, 'ele(a)');
+    } else {
+      const pick = (male, female) => (gender === 'M' ? male : female);
+      text = text.replace(/\b(?:dele\/dela|dela\/dele|dele\(a\)|dela\(e\)|dele|dela)\b/gi, () => pick('dele', 'dela'));
+      text = text.replace(/\b(?:ele\(a\)|ela\(e\)|ele|ela)\b/gi, () => pick('ele', 'ela'));
+    }
+    text = text.replace(/\bo\(a\)\s+(masturba)\b/gi, (m, verb) => (gender === 'F' ? 'a' : 'o') + ' ' + verb);
   }
-
-  const pick = (male, female) => (gender === 'M' ? male : female);
-
-  // Contrações
-  text = text.replace(/\b(?:do\(a\)|da\(o\)|do|da)\s+\{player\}/gi, () => pick('do', 'da') + ' {player}');
-  text = text.replace(/\b(?:no\(a\)|na\(o\)|no|na)\s+\{player\}/gi, () => pick('no', 'na') + ' {player}');
-  text = text.replace(/\b(?:ao\(a\)|ao)\s+\{player\}/gi, () => pick('ao', 'à') + ' {player}');
-  text = text.replace(/\b(?:aos\(as\)|aos)\s+\{player\}/gi, () => pick('aos', 'às') + ' {player}');
-
-  // Artigos e pronomes antes do placeholder
-  text = text.replace(/\b(?:o\(a\)|a\(o\)|\(a\)o|\(a\)|o|a)\s+\{player\}/gi, () => pick('o', 'a') + ' {player}');
-  text = text.replace(/\b(?:um\(a\)|um|uma)\s+\{player\}/gi, () => pick('um', 'uma') + ' {player}');
-  text = text.replace(/\b(?:seu\(a\)|seu|sua)\s+\{player\}/gi, () => pick('seu', 'sua') + ' {player}');
-  text = text.replace(/\b(?:seus\(as\)|seus|suas)\s+\{player\}/gi, () => pick('seus', 'suas') + ' {player}');
-  text = text.replace(/\b(?:dele\/dela|dela\/dele|dele\(a\)|dela\(e\)|dele|dela)\b/gi, () => pick('dele', 'dela'));
-  text = text.replace(/\b(?:ele\(a\)|ela\(e\))/gi, () => pick('ele', 'ela'));
-
-  // Caso específico de pronome antes de verbo, ex.: "enquanto o(a) masturba".
-  text = text.replace(/\bo\(a\)\s+(masturba)\b/gi, (m, verb) => pick('o', 'a') + ' ' + verb);
 
   return text;
 }

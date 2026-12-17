@@ -3,13 +3,13 @@
 import { escapeHtml, uid, insertAtCursor, unifyArticlesForPlayerPlaceholders, TOY_OPTIONS } from './utils.js';
 import { DEFAULT_CATEGORIES } from './data.js';
 import { state, saveState, markBuiltinDeleted } from './state.js';
+import { challengeCompatible } from './game.js';
 
 /* ---------- Referências DOM ---------- */
 const screens = {
   home: document.getElementById('screenHome'),
   play: document.getElementById('screenPlay'),
   config: document.getElementById('screenConfig'),
-  players: document.getElementById('screenPlayers'),
   challenges: document.getElementById('screenChallenges'),
   categories: document.getElementById('screenCategories'),
   timerSettings: document.getElementById('screenTimerSettings') // New timer screen
@@ -87,6 +87,7 @@ export let historyStack = ['home'];
 
 export function showScreen(name) {
   Object.entries(screens).forEach(([key, s]) => {
+    if (!s) return;
     const isActive = key === name;
     s.classList.toggle('active', isActive);
     s.setAttribute('aria-hidden', isActive ? 'false' : 'true');
@@ -248,6 +249,31 @@ export function updateCurrentCategoryPill() {
   currentCategoryPill.style.setProperty('--result-cat-dim', colors.dim);
   currentCategoryPill.style.color = colors.color;
   currentCategoryPill.style.background = colors.dim;
+  updatePlayCategoryProgress(state.gameMode === 'public' ? null : cat);
+}
+
+function updatePlayCategoryProgress(category) {
+  const wrap = document.getElementById('playCategoryProgress');
+  const fill = document.getElementById('playCategoryProgressFill');
+  const track = wrap?.querySelector('.category-progress-track');
+  if (!wrap || !fill || !track) return;
+
+  const isPublic = state.gameMode === 'public';
+  if (isPublic || !category) {
+    wrap.style.display = 'none';
+    return;
+  }
+
+  wrap.style.display = 'block';
+  const info = getCategoryProgress(category);
+  const colors = getCategoryColors(category);
+
+  fill.style.width = `${info.pct}%`;
+  fill.className = 'category-progress-fill';
+  fill.style.background = colors.color;
+  track.setAttribute('aria-valuemin', '0');
+  track.setAttribute('aria-valuemax', '100');
+  track.setAttribute('aria-valuenow', String(info.pct));
 }
 
 /**
@@ -265,6 +291,7 @@ export function applyCategoryColorsToPlayScreen(category) {
 
   // Apply to category pill
   updateCurrentCategoryPill();
+  updatePlayCategoryProgress(category);
 }
 
 /* ---------- Renderizar resultado do sorteio ---------- */
@@ -272,8 +299,9 @@ export function renderResult(r) {
   resultActor.textContent = r.actor.name;
   resultActor.className = 'result-actor titan-font';
   let text = r.challenge.text || '';
-  text = unifyArticlesForPlayerPlaceholders(text, r.target.gender);
-  text = text.replace(/\{player\}/gi, () => r.target.name);
+  text = unifyArticlesForPlayerPlaceholders(text, r.target?.gender || 'any', r.target2?.gender || 'any');
+  text = text.replace(/\{player\}/gi, () => r.target?.name || 'alguém');
+  text = text.replace(/\{player2\}/gi, () => r.target2?.name || 'alguém');
   resultChallenge.textContent = text;
   resultChallenge.className = 'result-text titan-font';
 
@@ -288,6 +316,7 @@ export function renderResult(r) {
     playScreen.style.setProperty('--result-cat-text', '#111114');
     playScreen.style.setProperty('--result-cat-dim', 'rgba(201, 184, 232, 0.12)');
     playScreen.style.setProperty('--result-cat-glow', 'rgba(201, 184, 232, 0.15)');
+    updatePlayCategoryProgress(null);
   } else {
     // Aplica cores da categoria
     const cat = state.categories[state.currentCategoryIndex] || r.challenge.category || '';
@@ -303,6 +332,25 @@ if (btnReveal) {
 
 export function renderPlayers() {
   playersList.innerHTML = '';
+  const totalCount = state.players.length;
+  const readyBanner = document.getElementById('homeReadyBanner');
+  if (readyBanner) {
+    if (totalCount >= 2) {
+      readyBanner.className = 'home-ready-banner ready';
+      readyBanner.textContent = `Mesa pronta com ${totalCount} participantes! Escolha um modo acima.`;
+    } else {
+      readyBanner.className = 'home-ready-banner';
+      readyBanner.textContent = totalCount === 1
+        ? 'Falta só mais 1 participante para começar.'
+        : 'Adicione pelo menos 2 participantes para jogar.';
+    }
+  }
+
+  if (totalCount === 0) {
+    playersList.innerHTML = '<div class="home-empty-players">Nenhum participante cadastrado ainda.</div>';
+    return;
+  }
+
   state.players.forEach(p => {
     const card = document.createElement('div');
     card.className = 'card';
@@ -319,12 +367,6 @@ export function renderPlayers() {
     const right = document.createElement('div');
     right.className = 'player-actions';
 
-    const toggle = document.createElement('div');
-    toggle.className = 'switch ' + (p.active ? 'on' : 'off');
-    toggle.innerHTML = '<div class="knob"></div>';
-    toggle.title = p.active ? 'Ativo' : 'Inativo';
-    toggle.addEventListener('click', () => { p.active = !p.active; saveState(); renderPlayers(); });
-
     const editBtn = document.createElement('button');
     editBtn.className = 'icon-btn';
     editBtn.title = 'Editar';
@@ -334,11 +376,11 @@ export function renderPlayers() {
     const delBtn = document.createElement('button');
     delBtn.className = 'icon-btn';
     delBtn.title = 'Excluir';
-    delBtn.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M3 6h18" stroke-width="1.4" stroke-linecap="round"/><path d="M8 6v12a2 2 0 002 2h4a2 2 0 002-2V6" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 11v6M14 11v6" stroke-width="1.4" stroke-linecap="round"/></svg>`;
+    delBtn.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M18 6L6 18M6 6l12 12" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
     delBtn.addEventListener('click', async (e) => {
       e.stopPropagation();
-      const ok = await appConfirm(`Excluir o jogador "${p.name}"?`, {
-        title: 'Excluir jogador',
+      const ok = await appConfirm(`Excluir o participante "${p.name}"?`, {
+        title: 'Excluir participante',
         confirmText: 'Excluir',
         danger: true
       });
@@ -352,7 +394,6 @@ export function renderPlayers() {
       }
     });
 
-    right.appendChild(toggle);
     right.appendChild(editBtn);
     right.appendChild(delBtn);
     card.appendChild(left);
@@ -366,14 +407,13 @@ export function openPlayerModal(player) {
   const isEdit = !!player;
   const html = `
     <button id="pm_close_x" class="modal-close-x" aria-label="Fechar">✕</button>
-    <h3>${isEdit ? 'Editar' : 'Novo'} jogador</h3>
+    <h3>${isEdit ? 'Editar' : 'Novo'} participante</h3>
     <div class="form-row">
       <label>Nome</label><input id="pm_name" type="text" value="${isEdit ? escapeHtml(player?.name) : ''}" placeholder="Digite o nome..." />
       <label>Gênero</label>
       <select id="pm_gender" class="select-white"><option value="F">Feminino</option><option value="M">Masculino</option></select>
       <label>Orientação</label>
       <select id="pm_orientation" class="select-white"><option value="hetero">Heterossexual</option><option value="homo">Homossexual</option><option value="bi">Bissexual</option></select>
-      <label style="display:flex;align-items:center;gap:8px;cursor:pointer"><input id="pm_active" type="checkbox" ${isEdit && player.active ? 'checked' : (isEdit ? '' : 'checked')} /> Ativo no jogo</label>
     </div>
     <div class="modal-actions-right">
       <button id="pm_save" class="btn-primary-small">Salvar</button>
@@ -384,19 +424,17 @@ export function openPlayerModal(player) {
   if (isEdit) {
     document.getElementById('pm_gender').value = player.gender;
     document.getElementById('pm_orientation').value = player.orientation;
-    document.getElementById('pm_active').checked = !!player.active;
   }
   document.getElementById('pm_save').addEventListener('click', async () => {
     const name = document.getElementById('pm_name').value.trim();
     const gender = document.getElementById('pm_gender').value;
     const orient = document.getElementById('pm_orientation').value;
-    const active = document.getElementById('pm_active').checked;
     if (!name) {
-      await appAlert('Informe um nome para o jogador.', { title: 'Nome obrigatório' });
+      await appAlert('Informe um nome para o participante.', { title: 'Nome obrigatório' });
       return;
     }
-    if (isEdit) { player.name = name; player.gender = gender; player.orientation = orient; player.active = active; }
-    else { state.players.push({ id: uid('p'), name, gender, orientation: orient, active }); }
+    if (isEdit) { player.name = name; player.gender = gender; player.orientation = orient; player.active = true; }
+    else { state.players.push({ id: uid('p'), name, gender, orientation: orient, active: true }); }
     saveState(); closeModal(); renderPlayers();
   });
 }
@@ -428,17 +466,32 @@ export function renderChallenges() {
   if (challengeCategoryFilterWrap) {
     challengeCategoryFilterWrap.style.display = isPublic ? 'none' : 'flex';
   }
+  const peopleFilterWrap = document.getElementById('challengePeopleFilterWrap');
+  if (peopleFilterWrap) {
+    peopleFilterWrap.style.display = isPublic ? 'none' : 'flex';
+  }
   if (publicChallengesNotice) {
     publicChallengesNotice.style.display = isPublic ? 'block' : 'none';
   }
 
   const filterSelect = document.getElementById('challengeCategoryFilter');
+  const peopleFilter = document.getElementById('challengePeopleFilter');
+  const searchInput = document.getElementById('challengeSearchInput');
   const activeCategoryFilter = (!isPublic && filterSelect) ? filterSelect.value : 'all';
+  const activePeopleFilter = (!isPublic && peopleFilter) ? peopleFilter.value : 'all';
+  const query = (searchInput?.value || '').trim().toLowerCase();
   const list = isPublic ? state.publicChallenges : state.challenges;
 
   challengesList.innerHTML = '';
   list.forEach(ch => {
+    const participantCount = Number(ch.participantCount) === 3 || String(ch.text || '').includes('{player2}') ? 3 : 2;
     if (!isPublic && activeCategoryFilter !== 'all' && ch.category !== activeCategoryFilter) {
+      return;
+    }
+    if (!isPublic && activePeopleFilter !== 'all' && String(participantCount) !== activePeopleFilter) {
+      return;
+    }
+    if (query && !(ch.text || '').toLowerCase().includes(query)) {
       return;
     }
     const card = document.createElement('div');
@@ -461,6 +514,13 @@ export function renderChallenges() {
       meta.appendChild(catBadge);
     }
 
+    if (participantCount === 3) {
+      const badge = document.createElement('span');
+      badge.className = 'challenge-gender-badge';
+      badge.textContent = '3 pessoas';
+      meta.appendChild(badge);
+    }
+
     if (ch.actorGender && ch.actorGender !== 'any') {
       const badge = document.createElement('span');
       badge.className = 'challenge-gender-badge';
@@ -472,6 +532,13 @@ export function renderChallenges() {
       const badge = document.createElement('span');
       badge.className = 'challenge-gender-badge';
       badge.textContent = `${genderLabel(ch.targetGender)} Recebe`;
+      meta.appendChild(badge);
+    }
+
+    if (participantCount === 3 && ch.target2Gender && ch.target2Gender !== 'any') {
+      const badge = document.createElement('span');
+      badge.className = 'challenge-gender-badge';
+      badge.textContent = `${genderLabel(ch.target2Gender)} Recebe (2)`;
       meta.appendChild(badge);
     }
 
@@ -504,18 +571,39 @@ export function renderChallenges() {
     card.appendChild(meta);
     challengesList.appendChild(card);
   });
+
+  if (!challengesList.children.length) {
+    const empty = document.createElement('div');
+    empty.className = 'muted';
+    empty.style.padding = '16px 4px';
+    empty.textContent = (query || (!isPublic && (activeCategoryFilter !== 'all' || activePeopleFilter !== 'all')))
+      ? 'Nenhum desafio encontrado.'
+      : 'Nenhum desafio ainda.';
+    challengesList.appendChild(empty);
+  }
 }
 
 /* ---------- Modal de Desafio ---------- */
 export function openChallengeModal(ch) {
   const isEdit = !!ch;
   const isPublic = state.challengesScope === 'public';
+  const participantCount = isEdit ? (Number(ch.participantCount) === 3 || String(ch.text || '').includes('{player2}') ? 3 : 2) : 2;
   const html = `
     <button id="ch_close_x" class="modal-close-x" aria-label="Fechar">✕</button>
     <h3>${isEdit ? 'Editar' : 'Novo'} desafio${isPublic ? ' (Em público)' : ''}</h3>
     <div class="form-row">
       <label>Texto do desafio</label>
       <textarea id="ch_text" rows="4" placeholder="Descreva o desafio...">${isEdit ? escapeHtml(ch.text) : ''}</textarea>
+
+      <div style="margin-top:8px">
+        <label>Pessoas no desafio</label>
+        <div style="display:flex;gap:16px;margin-top:6px;flex-wrap:wrap">
+          <label style="display:flex;align-items:center;gap:4px;cursor:pointer"><input type="radio" name="participant_count" value="2" ${participantCount === 2 ? 'checked' : ''} /> 2 pessoas</label>
+          <label style="display:flex;align-items:center;gap:4px;cursor:pointer"><input type="radio" name="participant_count" value="3" ${participantCount === 3 ? 'checked' : ''} /> 3 pessoas</label>
+        </div>
+        <div class="muted" style="margin-top:6px;font-size:12px">Desafios de 3 pessoas só aparecem quando houver 3+ jogadores ativos.</div>
+      </div>
+
       <div style="margin-top:4px">
         <label>Quem faz?</label>
         <div style="display:flex;gap:16px;margin-top:6px">
@@ -525,11 +613,19 @@ export function openChallengeModal(ch) {
         </div>
       </div>
       <div style="margin-top:4px">
-        <label>Em quem?</label>
+        <label>Em quem? (1ª pessoa)</label>
         <div style="display:flex;gap:16px;margin-top:6px">
           <label style="display:flex;align-items:center;gap:4px;cursor:pointer"><input type="radio" name="target_sel" value="M" /> Homem</label>
           <label style="display:flex;align-items:center;gap:4px;cursor:pointer"><input type="radio" name="target_sel" value="F" /> Mulher</label>
           <label style="display:flex;align-items:center;gap:4px;cursor:pointer"><input type="radio" name="target_sel" value="any" checked /> Ambos</label>
+        </div>
+      </div>
+      <div id="target2_wrap" style="margin-top:4px;display:${participantCount === 3 ? 'block' : 'none'}">
+        <label>2ª pessoa (recebe)?</label>
+        <div style="display:flex;gap:16px;margin-top:6px">
+          <label style="display:flex;align-items:center;gap:4px;cursor:pointer"><input type="radio" name="target2_sel" value="M" /> Homem</label>
+          <label style="display:flex;align-items:center;gap:4px;cursor:pointer"><input type="radio" name="target2_sel" value="F" /> Mulher</label>
+          <label style="display:flex;align-items:center;gap:4px;cursor:pointer"><input type="radio" name="target2_sel" value="any" checked /> Ambos</label>
         </div>
       </div>
       ${isPublic ? '' : `
@@ -541,8 +637,11 @@ export function openChallengeModal(ch) {
         </div>
       `}
 
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px">
-        <button id="ch_insert_player" class="insert-btn">{player}</button>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;gap:8px;flex-wrap:wrap">
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button id="ch_insert_player" class="insert-btn" type="button">{player}</button>
+          <button id="ch_insert_player2" class="insert-btn" type="button" style="display:${participantCount === 3 ? 'inline-flex' : 'none'}">{player2}</button>
+        </div>
         <div class="modal-actions-right" style="margin-top:0">
           ${isEdit ? '<button id="ch_delete" class="danger">Excluir</button>' : ''}
           <button id="ch_save" class="btn-primary-small">Salvar</button>
@@ -587,18 +686,40 @@ export function openChallengeModal(ch) {
   if (isEdit) {
     document.querySelectorAll('input[name="actor_sel"]').forEach(r => r.checked = (r.value === (ch.actorGender || 'any')));
     document.querySelectorAll('input[name="target_sel"]').forEach(r => r.checked = (r.value === (ch.targetGender || 'any')));
+    document.querySelectorAll('input[name="target2_sel"]').forEach(r => r.checked = (r.value === (ch.target2Gender || 'any')));
   }
 
   const textarea = document.getElementById('ch_text');
+  const target2Wrap = document.getElementById('target2_wrap');
+  const insertPlayer2Btn = document.getElementById('ch_insert_player2');
+
+  function syncParticipantUI() {
+    const count = Number((document.querySelector('input[name="participant_count"]:checked') || {}).value || 2);
+    const isThree = count === 3;
+    if (target2Wrap) target2Wrap.style.display = isThree ? 'block' : 'none';
+    if (insertPlayer2Btn) insertPlayer2Btn.style.display = isThree ? 'inline-flex' : 'none';
+  }
+  document.querySelectorAll('input[name="participant_count"]').forEach(r => r.addEventListener('change', syncParticipantUI));
+  syncParticipantUI();
+
   document.getElementById('ch_insert_player').addEventListener('click', (ev) => { ev.preventDefault(); insertAtCursor(textarea, '{player}'); });
+  if (insertPlayer2Btn) {
+    insertPlayer2Btn.addEventListener('click', (ev) => { ev.preventDefault(); insertAtCursor(textarea, '{player2}'); });
+  }
 
   document.getElementById('ch_save').addEventListener('click', async () => {
     const text = document.getElementById('ch_text').value.trim();
     const actorGender = (document.querySelector('input[name="actor_sel"]:checked') || {}).value || 'any';
     const targetGender = (document.querySelector('input[name="target_sel"]:checked') || {}).value || 'any';
+    const target2Gender = (document.querySelector('input[name="target2_sel"]:checked') || {}).value || 'any';
+    const participantCount = Number((document.querySelector('input[name="participant_count"]:checked') || {}).value || 2) === 3 ? 3 : 2;
 
     if (!text) {
       await appAlert('Escreva o texto do desafio.', { title: 'Texto obrigatório' });
+      return;
+    }
+    if (participantCount === 3 && !text.includes('{player2}')) {
+      await appAlert('Desafios com 3 pessoas precisam incluir o marcador {player2} no texto.', { title: 'Falta {player2}' });
       return;
     }
 
@@ -608,6 +729,8 @@ export function openChallengeModal(ch) {
       const changed = (ch.text || '') !== text
         || (ch.actorGender || 'any') !== actorGender
         || (ch.targetGender || 'any') !== targetGender
+        || (ch.target2Gender || 'any') !== target2Gender
+        || (Number(ch.participantCount) === 3 ? 3 : (String(ch.text || '').includes('{player2}') ? 3 : 2)) !== participantCount
         || categoryChanged;
       // Se o usuário editou um desafio padrão, ele deixa de ser "builtin"
       // para que o merge não sobrescreva a edição no próximo carregamento.
@@ -617,9 +740,13 @@ export function openChallengeModal(ch) {
     if (isPublic) {
       if (isEdit) {
         ch.text = text; ch.actorGender = actorGender; ch.targetGender = targetGender;
+        ch.participantCount = participantCount;
+        if (participantCount === 3) ch.target2Gender = target2Gender; else delete ch.target2Gender;
         if (typeof ch.weight === 'undefined') ch.weight = 2;
       } else {
-        state.publicChallenges.push({ id: uid('pc'), text, actorGender, targetGender, weight: 2 });
+        const item = { id: uid('pc'), text, actorGender, targetGender, weight: 2, participantCount };
+        if (participantCount === 3) item.target2Gender = target2Gender;
+        state.publicChallenges.push(item);
       }
       state.publicDeck = { w1: [], w2: [] };
     } else {
@@ -629,9 +756,13 @@ export function openChallengeModal(ch) {
 
       if (isEdit) {
         ch.text = text; ch.category = category; ch.actorGender = actorGender; ch.targetGender = targetGender; ch.allowSelf = false; ch.toys = selectedToys;
+        ch.participantCount = participantCount;
+        if (participantCount === 3) ch.target2Gender = target2Gender; else delete ch.target2Gender;
         if (typeof ch.weight === 'undefined') ch.weight = 2;
       } else {
-        state.challenges.push({ id: uid('c'), text, category, actorGender, targetGender, allowSelf: false, weight: 2, toys: selectedToys });
+        const item = { id: uid('c'), text, category, actorGender, targetGender, allowSelf: false, weight: 2, toys: selectedToys, participantCount };
+        if (participantCount === 3) item.target2Gender = target2Gender;
+        state.challenges.push(item);
       }
       state.categoryDecks = {};
     }
@@ -660,6 +791,53 @@ export function openChallengeModal(ch) {
   }
 }
 
+function countChallengeCombos(ch, activePlayers) {
+  const needs3 = Number(ch.participantCount) === 3 || String(ch.text || '').includes('{player2}');
+  if (activePlayers.length < 2) return 0;
+  if (needs3 && activePlayers.length < 3) return 0;
+
+  let count = 0;
+  for (const actor of activePlayers) {
+    const others = activePlayers.filter(p => p.id !== actor.id);
+    for (const target of others) {
+      if (!needs3) {
+        if (challengeCompatible(ch, actor, target, null, false)) count++;
+      } else {
+        for (const target2 of others) {
+          if (target2.id === target.id) continue;
+          if (challengeCompatible(ch, actor, target, target2, false)) count++;
+        }
+      }
+    }
+  }
+  return count;
+}
+
+function getCategoryProgress(category) {
+  const active = (state.players || []).filter(p => p.active);
+  const list = (state.challenges || []).filter(ch => (ch.category || '') === category);
+
+  const deck = state.categoryDecks?.[String(category)];
+  const deckIds = new Set([...(deck?.w1 || []), ...(deck?.w2 || [])]);
+  const hasDeck = !!deck && ((deck.w1?.length || 0) + (deck.w2?.length || 0) > 0);
+
+  let totalCombos = 0;
+  let remainingCombos = 0;
+
+  for (const ch of list) {
+    const combos = countChallengeCombos(ch, active);
+    if (combos <= 0) continue;
+    totalCombos += combos;
+    if (hasDeck && deckIds.has(ch.id)) remainingCombos += combos;
+  }
+
+  // Sem deck inicializado: começa em 0%. Sem combinações: barra vazia.
+  const usedCombos = (!hasDeck || totalCombos === 0) ? 0 : Math.max(0, totalCombos - remainingCombos);
+  const pct = totalCombos > 0 ? Math.max(0, Math.min(100, Math.round((usedCombos / totalCombos) * 100))) : 0;
+
+  return { pct, totalCombos, usedCombos, remainingCombos, hasDeck };
+}
+
 /* ---------- Renderizar Categorias ---------- */
 export function renderCategories() {
   updateChallengeFilterOptions();
@@ -675,7 +853,7 @@ export function renderCategories() {
 
     const dot = document.createElement('span');
     dot.className = `challenge-category-badge ${categoryClass(c)}`;
-    dot.textContent = escapeHtml(c);
+    dot.textContent = c;
     left.appendChild(dot);
 
     const right = document.createElement('div');
@@ -822,17 +1000,11 @@ export function openHowToPlayModal() {
     <div class="howto">
       <p>O app sorteia desafios entre os jogadores ativos. Você pode jogar a sós (em casa) ou em público (discreto).</p>
 
-      <h4>Jogadores</h4>
-      <p>Adicione pelo menos 2 jogadores em <strong>Configurações → Jogadores</strong>. Gênero e orientação são usados para filtrar os desafios compatíveis.</p>
-
       <h4>Modos</h4>
       <ul>
         <li><strong>A sós:</strong> desafios em casa, divididos em categorias que esquentam aos poucos.</li>
         <li><strong>Em público:</strong> brincadeiras discretas em bar, festa ou ambiente social — nunca exposição em via pública.</li>
       </ul>
-
-      <h4>Brinquedos e cronômetro</h4>
-      <p>Antes de jogar a sós, escolha os brinquedos disponíveis. Desafios que precisam de algo que você não tem são filtrados. O cronômetro pode ser ativado nas configurações, se quiserem.</p>
 
       <h4>Segurança e consentimento</h4>
       <ul>

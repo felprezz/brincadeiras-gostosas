@@ -22,6 +22,11 @@
 </head>
 <body>
 
+<!-- Splash inicial -->
+<div id="splashScreen" class="splash-screen" aria-hidden="true">
+  <div class="title splash-title">Brincadeiras<br>Gostosas</div>
+</div>
+
 <!-- Botão voltar flutuante (minimalista) -->
 <button id="btnBack" class="back-btn" aria-label="Voltar">
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" xmlns="http://www.w3.org/2000/svg"><path d="M15 18L9 12L15 6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -29,25 +34,81 @@
 
 <div class="app">
 
-  <!-- HOME -->
+  <!-- HOME (Jogadores) -->
   <div id="screenHome" class="screen active">
-    <!-- Botão de Compartilhar -->
-    <button id="btnShare" aria-label="Compartilhar App" style="position:absolute; top:18px; right:18px; z-index:100; width:40px; height:40px; border-radius:50%; background:rgba(255,255,255,0.06); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); border:1px solid rgba(255,255,255,0.08); color:var(--white); display:flex; align-items:center; justify-content:center; cursor:pointer; transition:background 0.2s, transform 0.2s;" onmouseover="this.style.background='rgba(255,255,255,0.12)'; this.style.transform='scale(1.05)'" onmouseout="this.style.background='rgba(255,255,255,0.06)'; this.style.transform='none'">
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" xmlns="http://www.w3.org/2000/svg">
-        <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-        <polyline points="16 6 12 2 8 6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-        <line x1="12" y1="2" x2="12" y2="15" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-      </svg>
-    </button>
-    <!-- Quebra de linha manual sugerida pelo usuário -->
-    <div class="title">Brincadeiras<br>Gostosas</div>
-    <div class="home-buttons-wrap">
-      <div class="main-buttons">
-        <button id="btnPlaySolo" class="btn">Jogar a sós</button>
-        <button id="btnPlayPublic" class="btn">Jogar em público</button>
-        <button id="btnHowTo" class="btn ghost">Como jogar</button>
-        <button id="btnConfig" class="btn ghost">Configurações</button>
+    <div class="home-topbar">
+      <button id="btnShare" class="icon-circle-btn" aria-label="Compartilhar App" title="Compartilhar">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" xmlns="http://www.w3.org/2000/svg">
+          <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          <polyline points="16 6 12 2 8 6" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          <line x1="12" y1="2" x2="12" y2="15" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+      <div class="home-topbar-actions">
+        <button id="btnHowTo" class="icon-circle-btn" aria-label="Como jogar" title="Como jogar">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="12" cy="12" r="9" stroke-width="2"/>
+            <line x1="12" y1="11" x2="12" y2="16" stroke-width="2" stroke-linecap="round"/>
+            <circle cx="12" cy="8" r="1" fill="currentColor" stroke="none"/>
+          </svg>
+        </button>
+        <button id="btnConfig" class="icon-circle-btn" aria-label="Configurações" title="Configurações">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="12" cy="12" r="3" stroke-width="2"/>
+            <path d="M19 12a7 7 0 0 0-.1-1l2.1-1.6-1.5-2.6-2.4 1a7 7 0 0 0-1.7-1l-.3-2.6h-3l-.3 2.6a7 7 0 0 0-1.7 1l-2.4-1-1.5 2.6L5.1 11a7 7 0 0 0 0 2l-2.1 1.6 1.5 2.6 2.4-1a7 7 0 0 0 1.7 1l.3 2.6h3l.3-2.6a7 7 0 0 0 1.7-1l2.4 1 1.5-2.6L18.9 13a7 7 0 0 0 .1-1Z" stroke-width="1.5" stroke-linejoin="round"/>
+          </svg>
+        </button>
       </div>
+    </div>
+
+    <div class="home-scroll">
+      <div class="home-header">
+        <span class="home-badge">Brincadeiras Gostosas</span>
+        <h1 class="home-heading titan-font">Jogadores</h1>
+        <p class="home-subtitle">Cadastre os participantes e escolha o modo para começar.</p>
+      </div>
+
+      <form id="homeAddPlayerForm" class="home-add-card" novalidate>
+        <div class="home-field">
+          <label for="homePlayerName">Nome</label>
+          <input id="homePlayerName" type="text" placeholder="Ex.: Marina" autocomplete="off" maxlength="32" />
+        </div>
+        <div class="home-form-row">
+          <div class="home-field">
+            <label for="homePlayerGender">Gênero</label>
+            <select id="homePlayerGender" class="select-white">
+              <option value="">Selecione...</option>
+              <option value="F">Feminino</option>
+              <option value="M">Masculino</option>
+            </select>
+          </div>
+          <div class="home-field">
+            <label for="homePlayerOrientation">Orientação</label>
+            <select id="homePlayerOrientation" class="select-white">
+              <option value="">Selecione...</option>
+              <option value="hetero">Heterossexual</option>
+              <option value="homo">Homossexual</option>
+              <option value="bi">Bissexual</option>
+            </select>
+          </div>
+        </div>
+        <button id="homeAddPlayerBtn" type="submit" class="btn-add-player">+ Adicionar jogador</button>
+      </form>
+
+      <div class="home-players-section">
+        <div class="section-header home-section-header">
+          <h2>Participantes</h2>
+        </div>
+        <div id="playersList" class="list players-list-wrap home-players-list"></div>
+      </div>
+    </div>
+
+    <div class="home-play-footer">
+      <div class="home-play-actions">
+        <button id="btnPlaySolo" class="btn home-play-btn" type="button">Jogar a sós</button>
+        <button id="btnPlayPublic" class="btn home-play-btn ghost" type="button">Jogar em público</button>
+      </div>
+      <div id="homeReadyBanner" class="home-ready-banner"></div>
     </div>
   </div>
 
@@ -86,25 +147,10 @@
     <div class="screen-title">Configurações</div>
     <div class="config-buttons-wrap">
       <div class="main-buttons">
-        <button id="cfg_players" class="btn ghost">Jogadores</button>
         <button id="cfg_challenges_solo" class="btn ghost">Desafios (A sós)</button>
         <button id="cfg_challenges_public" class="btn ghost">Desafios (Em público)</button>
         <button id="cfg_timer" class="btn ghost">Cronômetro</button>
         <button id="cfg_reset" class="btn ghost">Resetar configurações</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- PLAYERS -->
-  <div id="screenPlayers" class="screen" aria-hidden="true">
-    <div class="section-header">
-      <h2>Jogadores</h2>
-      <button id="addPlayerBtn" class="small">+ Jogador</button>
-    </div>
-    <div class="players-container">
-      <div id="playersList" class="list players-list-wrap"></div>
-      <div style="display:flex;justify-content:center;margin-top:20px">
-        <button id="btnPlayFromPlayers" class="btn btn-play-duplicate">Jogar</button>
       </div>
     </div>
   </div>
@@ -130,11 +176,24 @@
       <span>Não é para exposição em via pública. Consentimento, limites e responsabilidade são seus.</span>
       <button id="publicNoticeMore" class="notice-link" type="button">Ler aviso completo</button>
     </div>
-    <div id="challengeCategoryFilterWrap" style="margin-bottom: 12px; display: flex; align-items: center; gap: 8px;">
-      <label for="challengeCategoryFilter" style="font-size: 13px; font-weight: 500; color: var(--muted);">Filtrar:</label>
-      <select id="challengeCategoryFilter" class="select-white" style="flex:1;">
-        <option value="all">Todas as Categorias</option>
-      </select>
+    <div class="challenge-filters">
+      <input id="challengeSearchInput" type="search" class="challenge-search" placeholder="Buscar desafio..." aria-label="Buscar desafio" />
+      <div class="challenge-filter-row">
+        <div id="challengeCategoryFilterWrap" class="challenge-category-filter">
+          <label for="challengeCategoryFilter">Categoria</label>
+          <select id="challengeCategoryFilter" class="select-white">
+            <option value="all">Todas as Categorias</option>
+          </select>
+        </div>
+        <div id="challengePeopleFilterWrap" class="challenge-category-filter">
+          <label for="challengePeopleFilter">Pessoas</label>
+          <select id="challengePeopleFilter" class="select-white">
+            <option value="all">Todas</option>
+            <option value="2">2 pessoas</option>
+            <option value="3">3 pessoas</option>
+          </select>
+        </div>
+      </div>
     </div>
     <div id="challengesList" class="challenges-grid"></div>
   </div>
