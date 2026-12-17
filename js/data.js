@@ -123,8 +123,7 @@ export const BUILTIN_CHALLENGES = [
   { "text": "Foda o cu de {player}.", "category": "Pesado", "actorGender": "M", "targetGender": "any", "allowSelf": false, "weight": 2, "anal": true },
   { "text": "Coloque o pau dentro do cu de {player}, mas não se movimente; use suas mãos para masturbar ele(a).", "category": "Pesado", "actorGender": "M", "targetGender": "any", "allowSelf": false, "weight": 2, "anal": true },
   { "text": "Fique de frente para {player} e masturbem-se mutuamente, mantendo contato visual.", "category": "Masturbação", "actorGender": "any", "targetGender": "any", "allowSelf": false, "weight": 2 },
-  { "text": "Faça oral em {player} mantendo contato visual.", "category": "Oral", "actorGender": "any", "targetGender": "any", "allowSelf": false, "weight": 2 },
-  { "text": "Mantenha contato visual intenso com {player} por 30 segundos, sem desviar o olhar.", "category": "Aquecimento", "actorGender": "any", "targetGender": "any", "allowSelf": false, "weight": 2 }
+  { "text": "Faça oral em {player} mantendo contato visual.", "category": "Oral", "actorGender": "any", "targetGender": "any", "allowSelf": false, "weight": 2 }
 ];
 
 export const BUILTIN_PUBLIC_CHALLENGES = [
