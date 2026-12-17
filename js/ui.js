@@ -635,6 +635,10 @@ export function openChallengeModal(ch) {
           <label>Brinquedos Necessários</label>
           <div id="ch_toys_container" style="display:flex;gap:12px;margin-top:6px;flex-wrap:wrap;"></div>
         </div>
+        <div id="cm_anal_row" class="switch-row" style="margin-top:12px;" role="switch" tabindex="0" aria-checked="${isEdit && ch.anal ? 'true' : 'false'}">
+          <span>Envolve prática anal</span>
+          <div id="cm_anal_switch" class="switch ${isEdit && ch.anal ? 'on' : 'off'}"><div class="knob"></div></div>
+        </div>
       `}
 
       <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;gap:8px;flex-wrap:wrap">
@@ -707,6 +711,21 @@ export function openChallengeModal(ch) {
     insertPlayer2Btn.addEventListener('click', (ev) => { ev.preventDefault(); insertAtCursor(textarea, '{player2}'); });
   }
 
+  const cmAnalRow = document.getElementById('cm_anal_row');
+  const cmAnalSwitch = document.getElementById('cm_anal_switch');
+  if (cmAnalRow && cmAnalSwitch) {
+    const toggleAnal = () => {
+      const next = !cmAnalSwitch.classList.contains('on');
+      cmAnalSwitch.classList.toggle('on', next);
+      cmAnalSwitch.classList.toggle('off', !next);
+      cmAnalRow.setAttribute('aria-checked', next ? 'true' : 'false');
+    };
+    cmAnalRow.addEventListener('click', toggleAnal);
+    cmAnalRow.addEventListener('keydown', (e) => {
+      if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); toggleAnal(); }
+    });
+  }
+
   document.getElementById('ch_save').addEventListener('click', async () => {
     const text = document.getElementById('ch_text').value.trim();
     const actorGender = (document.querySelector('input[name="actor_sel"]:checked') || {}).value || 'any';
@@ -754,13 +773,14 @@ export function openChallengeModal(ch) {
       const selectedToys = [];
       toysContainer.querySelectorAll('input[type="checkbox"]:checked').forEach(c => selectedToys.push(c.value));
 
+      const anal = !!document.getElementById('cm_anal_switch')?.classList.contains('on');
       if (isEdit) {
-        ch.text = text; ch.category = category; ch.actorGender = actorGender; ch.targetGender = targetGender; ch.allowSelf = false; ch.toys = selectedToys;
+        ch.text = text; ch.category = category; ch.actorGender = actorGender; ch.targetGender = targetGender; ch.allowSelf = false; ch.toys = selectedToys; ch.anal = anal;
         ch.participantCount = participantCount;
         if (participantCount === 3) ch.target2Gender = target2Gender; else delete ch.target2Gender;
         if (typeof ch.weight === 'undefined') ch.weight = 2;
       } else {
-        const item = { id: uid('c'), text, category, actorGender, targetGender, allowSelf: false, weight: 2, toys: selectedToys, participantCount };
+        const item = { id: uid('c'), text, category, actorGender, targetGender, allowSelf: false, weight: 2, toys: selectedToys, anal, participantCount };
         if (participantCount === 3) item.target2Gender = target2Gender;
         state.challenges.push(item);
       }
@@ -889,74 +909,96 @@ export function renderAll() {
 }
 
 /* ---------- Modal de Seleção de Brinquedos ---------- */
+function createSwitchRow(labelText, initialChecked, onToggle) {
+  const row = document.createElement('div');
+  row.className = 'switch-row';
+  row.setAttribute('role', 'switch');
+  row.setAttribute('tabindex', '0');
+  row.setAttribute('aria-checked', initialChecked ? 'true' : 'false');
+
+  const label = document.createElement('span');
+  label.textContent = labelText;
+
+  const sw = document.createElement('div');
+  sw.className = 'switch ' + (initialChecked ? 'on' : 'off');
+  sw.innerHTML = '<div class="knob"></div>';
+
+  const setChecked = (val) => {
+    sw.classList.toggle('on', val);
+    sw.classList.toggle('off', !val);
+    row.setAttribute('aria-checked', val ? 'true' : 'false');
+  };
+
+  const isChecked = () => sw.classList.contains('on');
+
+  const handleToggle = () => {
+    const next = !isChecked();
+    setChecked(next);
+    if (onToggle) onToggle(next);
+  };
+
+  row.addEventListener('click', handleToggle);
+  row.addEventListener('keydown', (e) => {
+    if (e.key === ' ' || e.key === 'Enter') {
+      e.preventDefault();
+      handleToggle();
+    }
+  });
+
+  row.appendChild(label);
+  row.appendChild(sw);
+  return { row, setChecked, isChecked };
+}
+
 export function openToysSelectionModal(onConfirm) {
   const html = `
     <button id="toys_close_x" class="modal-close-x" aria-label="Fechar">✕</button>
     <h3>Quais desses brinquedos você tem disponível?</h3>
-    <div id="toys_selection_container" class="form-row" style="margin-top:16px;"></div>
+    <div id="toys_selection_container" class="form-row" style="margin-top:16px;gap:8px;"></div>
+    <div style="margin-top:16px;padding-top:12px;border-top:1px solid var(--border);">
+      <label style="font-size:12px;font-weight:700;letter-spacing:0.05em;text-transform:uppercase;color:var(--muted);display:block;margin-bottom:8px;">Preferências da rodada</label>
+      <div id="pref_anal_container"></div>
+    </div>
     <div class="modal-actions-right" style="margin-top:24px;">
       <button id="toys_play_btn" class="btn" style="min-width:auto;width:100%;font-size:18px;">Jogar</button>
     </div>
   `;
   openModalInner(html);
-  
+
   document.getElementById('toys_close_x').addEventListener('click', closeModal);
   const container = document.getElementById('toys_selection_container');
-  
-  const checkboxes = [];
+  const analContainer = document.getElementById('pref_anal_container');
+
+  const toyControls = [];
+  let noneControl = null;
 
   TOY_OPTIONS.forEach(toy => {
-    const lbl = document.createElement('label');
-    lbl.style = 'display:flex;align-items:center;gap:12px;cursor:pointer;font-size:16px;padding:8px 0;';
-    const chk = document.createElement('input');
-    chk.type = 'checkbox';
-    chk.value = toy.id;
-    chk.style = 'width:20px;height:20px;';
-    
-    if (state.selectedToys && state.selectedToys.includes(toy.id)) chk.checked = true;
-    
-    lbl.appendChild(chk);
-    lbl.appendChild(document.createTextNode(' ' + toy.name));
-    container.appendChild(lbl);
-    checkboxes.push(chk);
-  });
-
-  const lblNone = document.createElement('label');
-  lblNone.style = 'display:flex;align-items:center;gap:12px;cursor:pointer;font-size:16px;padding:8px 0;';
-  const chkNone = document.createElement('input');
-  chkNone.type = 'checkbox';
-  chkNone.value = 'nenhum';
-  chkNone.style = 'width:20px;height:20px;';
-  
-  if (!state.selectedToys || state.selectedToys.length === 0) {
-    chkNone.checked = true;
-  }
-  
-  lblNone.appendChild(chkNone);
-  lblNone.appendChild(document.createTextNode(' Nenhum'));
-  container.appendChild(lblNone);
-
-  checkboxes.forEach(chk => {
-    chk.addEventListener('change', () => {
-      if (chk.checked) chkNone.checked = false;
-      else if (checkboxes.every(c => !c.checked)) chkNone.checked = true;
+    const checked = !!(state.selectedToys && state.selectedToys.includes(toy.id));
+    const ctrl = createSwitchRow(toy.name, checked, (isOn) => {
+      if (isOn && noneControl) noneControl.setChecked(false);
+      else if (toyControls.every(t => !t.isChecked()) && noneControl) noneControl.setChecked(true);
     });
+    container.appendChild(ctrl.row);
+    toyControls.push({ id: toy.id, ...ctrl });
   });
 
-  chkNone.addEventListener('change', () => {
-    if (chkNone.checked) {
-      checkboxes.forEach(c => c.checked = false);
-    } else if (checkboxes.every(c => !c.checked)) {
-      chkNone.checked = true;
+  const noneInitial = !state.selectedToys || state.selectedToys.length === 0;
+  noneControl = createSwitchRow('Nenhum', noneInitial, (isOn) => {
+    if (isOn) {
+      toyControls.forEach(t => t.setChecked(false));
+    } else if (toyControls.every(t => !t.isChecked())) {
+      noneControl.setChecked(true);
     }
   });
-  
+  container.appendChild(noneControl.row);
+
+  const analControl = createSwitchRow('Incluir desafios com prática anal', !!state.allowAnal);
+  analContainer.appendChild(analControl.row);
+
   document.getElementById('toys_play_btn').addEventListener('click', () => {
-    const selected = [];
-    container.querySelectorAll('input[type="checkbox"]:checked').forEach(c => {
-      if (c.value !== 'nenhum') selected.push(c.value);
-    });
+    const selected = toyControls.filter(t => t.isChecked()).map(t => t.id);
     state.selectedToys = selected;
+    state.allowAnal = analControl.isChecked();
     saveState();
     closeModal();
     if (onConfirm) onConfirm();

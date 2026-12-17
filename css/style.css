@@ -481,6 +481,10 @@ html, body {
 .challenge-search {
   width: 100%;
   box-sizing: border-box;
+  background: var(--bg-surface);
+}
+.challenge-search::placeholder {
+  color: var(--muted);
 }
 .challenge-filter-row {
   display: flex;
@@ -512,7 +516,7 @@ html, body {
 .form-row { display: flex; flex-direction: column; gap: 10px; }
 .form-row label { font-size: 13px; font-weight: 500; color: var(--muted); }
 
-input[type=text], select, textarea {
+input[type=text], input[type=search], select, textarea {
   background: var(--bg);
   border: 1px solid var(--border);
   padding: 12px 14px;
@@ -524,7 +528,7 @@ input[type=text], select, textarea {
   outline: none;
 }
 
-input[type=text]:focus, select:focus, textarea:focus {
+input[type=text]:focus, input[type=search]:focus, select:focus, textarea:focus {
   border-color: var(--primary);
   box-shadow: 0 0 0 3px var(--primary-dim);
 }
@@ -558,6 +562,27 @@ input[type=radio] { accent-color: var(--primary); cursor: pointer; }
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
 }
 .switch.on .knob { left: 21px; }
+
+.switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  border: 1px solid var(--border-light);
+  cursor: pointer;
+  font-size: 15px;
+  color: var(--white);
+  user-select: none;
+  transition: var(--transition);
+}
+
+.switch-row:hover {
+  border-color: var(--border);
+  background: var(--card);
+}
 
 /* ---------- Icon Buttons ---------- */
 .icon-btn {

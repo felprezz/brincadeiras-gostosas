@@ -38,7 +38,7 @@ export const BUILTIN_CHALLENGES = [
   { "text": "Passe a língua no clitóris da {player}", "category": "Oral", "actorGender": "any", "targetGender": "F", "allowSelf": false, "weight": 2 },
   { "text": "Faça sexo oral no(a) {player}", "category": "Oral", "actorGender": "any", "targetGender": "any", "allowSelf": false, "weight": 2 },
   { "text": "Deixe a {player} molhada", "category": "Oral", "actorGender": "any", "targetGender": "F", "allowSelf": false, "weight": 2 },
-  { "text": "Deixe o pênis do {player} bem molhado", "category": "Oral", "actorGender": "any", "targetGender": "M", "allowSelf": false, "weight": 2 },
+  { "text": "Cuspa e deixe o pênis do {player} bem molhado", "category": "Oral", "actorGender": "any", "targetGender": "M", "allowSelf": false, "weight": 2 },
   { "text": "Faça oral em {player} bem devagar, alternando beijos e lambidas.", "category": "Oral", "actorGender": "any", "targetGender": "any", "allowSelf": false, "weight": 1 },
   { "text": "Faça oral em {player} enquanto {player2} masturba você.", "category": "Oral", "actorGender": "any", "targetGender": "any", "target2Gender": "any", "participantCount": 3, "allowSelf": false, "weight": 2 },
   { "text": "Transe com a {player} no estilo papai-e-mamãe", "category": "Pesado", "actorGender": "M", "targetGender": "F", "allowSelf": false, "weight": 2 },
@@ -101,13 +101,30 @@ export const BUILTIN_CHALLENGES = [
   { "text": "{player} faz oral em você enquanto {player2} segura a cabeça de {player} e dita o ritmo.", "category": "Oral", "actorGender": "any", "targetGender": "any", "target2Gender": "any", "participantCount": 3, "allowSelf": false, "weight": 2 },
   { "text": "{player} e {player2} fazem oral em você ao mesmo tempo.", "category": "Oral", "actorGender": "any", "targetGender": "any", "target2Gender": "any", "participantCount": 3, "allowSelf": false, "weight": 2 },
   { "text": "{player} e {player2} masturbam você enquanto se beijam.", "category": "Masturbação", "actorGender": "any", "targetGender": "any", "target2Gender": "any", "participantCount": 3, "allowSelf": false, "weight": 2 },
-  { "text": "Deite-se enquanto {player} faz oral em você e {player2} passa os pés pelo seu corpo.", "category": "Oral", "actorGender": "any", "targetGender": "any", "target2Gender": "any", "participantCount": 3, "allowSelf": false, "weight": 2 },
+  { "text": "Deite-se enquanto {player} faz oral em você e {player2} passa os pés pelo seu corpo.", "category": "Oral", "actorGender": "M", "targetGender": "any", "target2Gender": "any", "participantCount": 3, "allowSelf": false, "weight": 2 },
   { "text": "{player} e {player2} masturbam você ao mesmo tempo, usando uma mão cada um(a).", "category": "Masturbação", "actorGender": "any", "targetGender": "any", "target2Gender": "any", "participantCount": 3, "allowSelf": false, "weight": 2 },
-  { "text": "{player} e {player2} masturbam você usando um pé de cada um(a).", "category": "Masturbação", "actorGender": "any", "targetGender": "any", "target2Gender": "any", "participantCount": 3, "allowSelf": false, "weight": 2 },
+  { "text": "{player} e {player2} masturbam você usando um pé de cada um(a).", "category": "Masturbação", "actorGender": "M", "targetGender": "any", "target2Gender": "any", "participantCount": 3, "allowSelf": false, "weight": 2 },
   { "text": "Foda a boca de {player} e de {player2} ao mesmo tempo.", "category": "Pesado", "actorGender": "M", "targetGender": "any", "target2Gender": "any", "participantCount": 3, "allowSelf": false, "weight": 2 },
   { "text": "Fique vendado(a) enquanto {player} e {player2} fazem o que quiserem com você.", "category": "Submissão", "actorGender": "any", "targetGender": "any", "target2Gender": "any", "participantCount": 3, "allowSelf": false, "weight": 2 },
   { "text": "Faça oral em {player} enquanto {player} faz oral em {player2} e {player2} faz oral em você.", "category": "Oral", "actorGender": "any", "targetGender": "any", "target2Gender": "any", "participantCount": 3, "allowSelf": false, "weight": 2 },
-  { "text": "Deite-se enquanto {player} quica no seu pau e {player2} senta no seu rosto.", "category": "Pesado", "actorGender": "M", "targetGender": "F", "target2Gender": "any", "participantCount": 3, "allowSelf": false, "weight": 2 }
+  { "text": "Deite-se enquanto {player} quica no seu pau e {player2} senta no seu rosto.", "category": "Pesado", "actorGender": "M", "targetGender": "F", "target2Gender": "any", "participantCount": 3, "allowSelf": false, "weight": 2 },
+  { "text": "Tire a calcinha e coloque dentro da boca do(a) {player}.", "category": "Submissão", "actorGender": "F", "targetGender": "any", "allowSelf": false, "weight": 2 },
+  { "text": "Tire sua calcinha e passe nas partes íntimas do(a) {player}.", "category": "Preliminares", "actorGender": "F", "targetGender": "any", "allowSelf": false, "weight": 2 },
+  { "text": "Grave um vídeo de {player} masturbando {player2} (não filme o rosto).", "category": "Masturbação", "actorGender": "any", "targetGender": "any", "target2Gender": "any", "participantCount": 3, "allowSelf": false, "weight": 2 },
+  { "text": "Grave um vídeo de {player} te masturbando (não filme o rosto).", "category": "Masturbação", "actorGender": "any", "targetGender": "any", "allowSelf": false, "weight": 2 },
+  { "text": "Chupe os pés da {player} enquanto fode ela na posição frango assado.", "category": "Pesado", "actorGender": "M", "targetGender": "F", "allowSelf": false, "weight": 2 },
+  { "text": "Masturbe {player} com as mãos e faça ele(a) chupar seus pés enquanto isso.", "category": "Masturbação", "actorGender": "any", "targetGender": "any", "allowSelf": false, "weight": 2 },
+  { "text": "Junte suas pernas e masturbe o {player}.", "category": "Masturbação", "actorGender": "any", "targetGender": "M", "allowSelf": false, "weight": 2 },
+  { "text": "Você, {player} e {player2}: tirem pedra, papel e tesoura. Quem perder deve ficar na posição que os vencedores mandarem.", "category": "Submissão", "actorGender": "any", "targetGender": "any", "target2Gender": "any", "participantCount": 3, "allowSelf": false, "weight": 2 },
+  { "text": "{player} e {player2} vão chupar você ao mesmo tempo: um(a) na sua genital e outro(a) no seu cu.", "category": "Oral", "actorGender": "any", "targetGender": "any", "target2Gender": "any", "participantCount": 3, "allowSelf": false, "weight": 2, "anal": true },
+  { "text": "Chupe o cu de {player}.", "category": "Oral", "actorGender": "any", "targetGender": "any", "allowSelf": false, "weight": 2, "anal": true },
+  { "text": "Sente na cara de {player} para que chupe o seu cu enquanto você masturba ele(a).", "category": "Oral", "actorGender": "any", "targetGender": "any", "allowSelf": false, "weight": 2, "anal": true },
+  { "text": "Coloque um dedo dentro do cu de {player}.", "category": "Pesado", "actorGender": "any", "targetGender": "any", "allowSelf": false, "weight": 2, "anal": true },
+  { "text": "Foda o cu de {player}.", "category": "Pesado", "actorGender": "M", "targetGender": "any", "allowSelf": false, "weight": 2, "anal": true },
+  { "text": "Coloque o pau dentro do cu de {player}, mas não se movimente; use suas mãos para masturbar ele(a).", "category": "Pesado", "actorGender": "M", "targetGender": "any", "allowSelf": false, "weight": 2, "anal": true },
+  { "text": "Fique de frente para {player} e masturbem-se mutuamente, mantendo contato visual.", "category": "Masturbação", "actorGender": "any", "targetGender": "any", "allowSelf": false, "weight": 2 },
+  { "text": "Faça oral em {player} mantendo contato visual.", "category": "Oral", "actorGender": "any", "targetGender": "any", "allowSelf": false, "weight": 2 },
+  { "text": "Mantenha contato visual intenso com {player} por 30 segundos, sem desviar o olhar.", "category": "Aquecimento", "actorGender": "any", "targetGender": "any", "allowSelf": false, "weight": 2 }
 ];
 
 export const BUILTIN_PUBLIC_CHALLENGES = [
@@ -135,4 +152,7 @@ export const BUILTIN_PUBLIC_CHALLENGES = [
   { "text": "Escolha um vídeo adulto que você gostaria de assistir com o(a) {player} e mostre a ele(a).", "actorGender": "any", "targetGender": "any", "weight": 2 },
   { "text": "Encoste sua lingua com o(a) {player}.", "actorGender": "any", "targetGender": "any", "weight": 2 },
   { "text": "Sente no colo de {player} em um lugar discreto e esfregue-se devagar por alguns segundos.", "actorGender": "any", "targetGender": "any", "weight": 2 },
+  { "text": "Vá ao banheiro com {player}, encoste-o(a) na parede e faça uma masturbação rápida por 30 segundos.", "actorGender": "any", "targetGender": "any", "weight": 2 },
+  { "text": "Dê um tapa forte na bunda de {player} em um momento em que ninguém esteja olhando diretamente.", "actorGender": "any", "targetGender": "any", "weight": 2 },
+  { "text": "Dê um beijo triplo intenso com {player} e {player2}.", "actorGender": "any", "targetGender": "any", "target2Gender": "any", "participantCount": 3, "weight": 2 }
 ];

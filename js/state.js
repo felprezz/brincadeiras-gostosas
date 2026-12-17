@@ -20,6 +20,7 @@ export let state = {
   timerMinutes: 1,
   timerSeconds: 0,
   selectedToys: [],
+  allowAnal: false,
   publicNoticeAccepted: false,
   seenHowTo: false,
   // Versão do formato de estado, usada para migrações pontuais.
@@ -53,6 +54,7 @@ function normalizeChallengeShape(c, withCategory) {
     out.category = c.category || inferCategoryFromText(text) || DEFAULT_CATEGORIES[1];
     out.allowSelf = !!c.allowSelf;
     out.toys = Array.isArray(c.toys) ? c.toys : [];
+    out.anal = !!c.anal;
   }
   return out;
 }
@@ -96,6 +98,7 @@ function mergeChallenges(existingList, builtins, withCategory, deletedTexts = []
       // usuário em desafios padrão não são sobrescritas no próximo load.
       if (!exist.actorGender) exist.actorGender = b.actorGender || 'any';
       if (!exist.targetGender) exist.targetGender = b.targetGender || 'any';
+      if (b.anal) exist.anal = true;
       if (typeof exist.weight === 'undefined') exist.weight = (typeof b.weight !== 'undefined') ? b.weight : 2;
       if (typeof exist.participantCount === 'undefined') {
         exist.participantCount = Number(b.participantCount) === 3 || String(exist.text || '').includes('{player2}') ? 3 : 2;
@@ -177,6 +180,7 @@ export function initState() {
       if (!state.gameMode) state.gameMode = 'solo';
       if (!state.challengesScope) state.challengesScope = 'solo';
       if (!Array.isArray(state.selectedToys)) state.selectedToys = [];
+      if (typeof state.allowAnal === 'undefined') state.allowAnal = false;
       if (typeof state.publicNoticeAccepted === 'undefined') state.publicNoticeAccepted = false;
       if (typeof state.seenHowTo === 'undefined') state.seenHowTo = false;
       if (!Array.isArray(state.deletedBuiltinSolo)) state.deletedBuiltinSolo = [];
@@ -197,6 +201,7 @@ export function initState() {
       state.categoryDecks = {};
       state.publicDeck = { w1: [], w2: [] };
       state.selectedToys = [];
+      state.allowAnal = false;
       state.publicNoticeAccepted = false;
       state.seenHowTo = false;
       state.timerEnabled = false;

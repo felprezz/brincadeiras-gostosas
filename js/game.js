@@ -45,6 +45,13 @@ function hasRequiredToys(ch, isPublic) {
   return ch.toys.every(t => availToys.includes(t));
 }
 
+function isAnalChallenge(ch) {
+  if (!ch) return false;
+  if (ch.anal) return true;
+  const text = String(ch.text || '').toLowerCase();
+  return /\b(cu|ânus|anus|anal|plug)\b/i.test(text);
+}
+
 /**
  * Verifica se um desafio é compatível com ator e alvo(s).
  * Para desafios de 3 pessoas, target2 é obrigatório.
@@ -67,6 +74,7 @@ export function challengeCompatible(ch, actor, target, target2 = null, isPublic 
     if (target2) return false; // caminho 2p não deve carregar alvo2
   }
 
+  if (!isPublic && !state.allowAnal && isAnalChallenge(ch)) return false;
   if (!hasRequiredToys(ch, isPublic)) return false;
   return true;
 }
