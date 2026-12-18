@@ -731,7 +731,6 @@ footer {
   padding: 36px 24px;
   border-radius: var(--radius-lg);
   text-align: center;
-  transition: background 0.4s ease, color 0.4s ease, box-shadow 0.4s ease;
   position: relative;
   overflow: hidden;
 }
