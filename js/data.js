@@ -153,5 +153,6 @@ export const BUILTIN_PUBLIC_CHALLENGES = [
   { "text": "Sente no colo de {player} em um lugar discreto e esfregue-se devagar por alguns segundos.", "actorGender": "any", "targetGender": "any", "weight": 2 },
   { "text": "Vá ao banheiro com {player}, encoste-o(a) na parede e faça uma masturbação rápida por 30 segundos.", "actorGender": "any", "targetGender": "any", "weight": 2 },
   { "text": "Dê um tapa forte na bunda de {player} em um momento em que ninguém esteja olhando diretamente.", "actorGender": "any", "targetGender": "any", "weight": 2 },
-  { "text": "Dê um beijo triplo intenso com {player} e {player2}.", "actorGender": "any", "targetGender": "any", "target2Gender": "any", "participantCount": 3, "weight": 2 }
+  { "text": "Dê um beijo triplo intenso com {player} e {player2}.", "actorGender": "any", "targetGender": "any", "target2Gender": "any", "participantCount": 3, "weight": 2 },
+  { "text": "Mostre para {player} um nude seu da sua galeria, de forma discreta.", "actorGender": "any", "targetGender": "any", "weight": 2 }
 ];
