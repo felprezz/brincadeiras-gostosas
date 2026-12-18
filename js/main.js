@@ -884,20 +884,24 @@ document.addEventListener('DOMContentLoaded', () => {
   /* ---------- Render inicial ---------- */
   renderAll();
 
-  /* ---------- Splash inicial com fade-out ---------- */
+  /* ---------- Splash inicial com botão Iniciar e fade-out ---------- */
   const splashScreen = document.getElementById('splashScreen');
-  if (splashScreen) {
-    setTimeout(() => {
+  const btnSplashStart = document.getElementById('btnSplashStart');
+  if (splashScreen && btnSplashStart) {
+    btnSplashStart.addEventListener('click', () => {
+      btnSplashStart.disabled = true;
       splashScreen.classList.add('fade-out');
+      splashScreen.setAttribute('aria-hidden', 'true');
       setTimeout(() => {
         splashScreen.style.display = 'none';
+        // Onboarding: mostra "Como jogar" só na primeira vez e sem participantes.
+        if (!state.seenHowTo && state.players.length === 0) {
+          openHowToPlayModal();
+        }
       }, 550);
-    }, 1100);
-  }
-
-  // Onboarding: mostra "Como jogar" só na primeira vez e sem participantes (após o splash).
-  if (!state.seenHowTo && state.players.length === 0) {
-    setTimeout(() => openHowToPlayModal(), 1750);
+    });
+  } else if (!state.seenHowTo && state.players.length === 0) {
+    setTimeout(() => openHowToPlayModal(), 500);
   }
 
   /* ---------- Service Worker Registro ---------- */
